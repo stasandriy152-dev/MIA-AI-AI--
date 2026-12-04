@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  HTTPS is expected for any remote backend. Cleartext HTTP is permitted so you can reach a
+  backend or local model server on your home network (e.g. http://192.168.1.10:8787) or the
+  emulator host (10.0.2.2). The app shows a warning when a non-local http:// address is used.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

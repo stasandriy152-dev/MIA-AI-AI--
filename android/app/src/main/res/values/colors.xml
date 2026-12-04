@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mia_background">#FF0B0712</color>
+    <color name="mia_surface">#FF1A1128</color>
+    <color name="mia_pink">#FFFF4FA0</color>
+    <color name="mia_purple">#FF9B4DFF</color>
+    <color name="ic_launcher_background">#FF1E0F33</color>
+</resources>

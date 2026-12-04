@@ -1,0 +1,13 @@
+{
+  "name": "mia-ai-backend",
+  "version": "1.0.0",
+  "description": "Secure OpenAI-compatible proxy for the Mia AI Android app. API keys stay on the server.",
+  "main": "server.js",
+  "type": "commonjs",
+  "engines": { "node": ">=20.12" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "license": "MIT"
+}

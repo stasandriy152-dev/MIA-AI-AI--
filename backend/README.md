@@ -1,0 +1,29 @@
+# Mia AI — backend
+
+Невеликий захищений проксі-сервер (Node.js ≥ 20.12, **без залежностей**), сумісний з OpenAI API.
+Ключ провайдера мовної моделі зберігається **лише тут**, у змінних середовища. Застосунок
+знає тільки окремий `APP_ACCESS_TOKEN`, який можна будь-коли змінити.
+
+| Endpoint | Опис |
+|---|---|
+| `GET /health` | перевірка, що сервер живий (без авторизації) |
+| `GET /v1/models` | дозволені моделі (з авторизацією) |
+| `POST /v1/chat/completions` | чат, підтримує стрімінг SSE |
+| `POST /v1/audio/speech` | хмарний синтез голосу (OpenAI TTS), повертає mp3 |
+
+Захист: порівняння токена за сталий час, обмеження частоти запитів на IP, ліміт розміру тіла,
+білий список полів запиту, обмеження `max_tokens`, білий список моделей (`ALLOWED_MODELS`).
+Вміст повідомлень **не логується і не зберігається**.
+
+## Запуск
+
+```bash
+cp .env.example .env      # заповни OPENAI_API_KEY та APP_ACCESS_TOKEN
+npm start                 # або: docker compose up -d
+npm test                  # 11 автотестів
+```
+
+Згенерувати токен: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+
+Інші OpenAI-compatible провайдери: зміни `OPENAI_BASE_URL` і `DEFAULT_MODEL`, наприклад
+`https://openrouter.ai/api/v1` чи `https://api.groq.com/openai/v1`.

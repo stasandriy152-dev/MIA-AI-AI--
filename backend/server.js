@@ -1,0 +1,253 @@
+'use strict';
+/**
+ * Mia AI backend — a small, dependency-free, OpenAI-compatible proxy.
+ *
+ * Why it exists: the Android app must never contain the provider API key.
+ * The key lives here, in environment variables. The app authenticates with a
+ * separate APP_ACCESS_TOKEN that you can rotate at any time.
+ *
+ * Privacy: message contents are never logged or stored by this server.
+ *
+ * Endpoints:
+ *   GET  /health                 — liveness, no auth
+ *   GET  /v1/models              — models the app may use (auth)
+ *   POST /v1/chat/completions    — proxied chat completion, streaming supported (auth)
+ *   POST /v1/audio/speech        — proxied cloud TTS, returns audio (auth, optional)
+ */
+const http = require('node:http');
+const crypto = require('node:crypto');
+const path = require('node:path');
+const fs = require('node:fs');
+const { Readable } = require('node:stream');
+
+// ---------- configuration ----------
+function loadDotEnv() {
+  const file = path.join(__dirname, '.env');
+  if (fs.existsSync(file) && typeof process.loadEnvFile === 'function') {
+    process.loadEnvFile(file);
+  }
+}
+
+function readConfig(env = process.env) {
+  const list = (v) => (v || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const cfg = {
+    port: parseInt(env.PORT || '8787', 10),
+    apiKey: env.OPENAI_API_KEY || '',
+    baseUrl: (env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, ''),
+    defaultModel: env.DEFAULT_MODEL || 'gpt-4o-mini',
+    allowedModels: list(env.ALLOWED_MODELS),
+    appToken: env.APP_ACCESS_TOKEN || '',
+    ttsEnabled: (env.TTS_ENABLED || 'true').toLowerCase() === 'true',
+    ttsModel: env.TTS_MODEL || 'gpt-4o-mini-tts',
+    ttsApiKey: env.TTS_API_KEY || env.OPENAI_API_KEY || '',
+    ttsBaseUrl: (env.TTS_BASE_URL || env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, ''),
+    rateLimitPerMin: parseInt(env.RATE_LIMIT_PER_MIN || '60', 10),
+    maxTokensCap: parseInt(env.MAX_TOKENS_CAP || '2048', 10),
+    maxBodyBytes: parseInt(env.MAX_BODY_KB || '512', 10) * 1024,
+  };
+  const problems = [];
+  if (!cfg.apiKey) problems.push('OPENAI_API_KEY is not set');
+  if (!cfg.appToken || cfg.appToken.length < 24) problems.push('APP_ACCESS_TOKEN must be at least 24 characters');
+  return { cfg, problems };
+}
+
+const TTS_VOICES = ['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer', 'verse'];
+const CHAT_FIELDS = ['model', 'messages', 'temperature', 'top_p', 'max_tokens', 'stream',
+  'presence_penalty', 'frequency_penalty', 'response_format', 'stop', 'seed'];
+
+// ---------- helpers ----------
+function sendJson(res, status, obj, extraHeaders = {}) {
+  const body = JSON.stringify(obj);
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(body), ...extraHeaders });
+  res.end(body);
+}
+function apiError(res, status, message, type = 'invalid_request_error') {
+  sendJson(res, status, { error: { message, type } });
+}
+function safeEqual(a, b) {
+  const ha = crypto.createHash('sha256').update(String(a)).digest();
+  const hb = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+function readBody(req, limit) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > limit) { reject(Object.assign(new Error('Request body too large'), { status: 413 })); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+function createRateLimiter(perMinute) {
+  const hits = new Map();
+  setInterval(() => {
+    const now = Date.now();
+    for (const [k, v] of hits) if (now - v.start > 60_000) hits.delete(k);
+  }, 60_000).unref();
+  return (key) => {
+    if (perMinute <= 0) return true;
+    const now = Date.now();
+    const e = hits.get(key);
+    if (!e || now - e.start > 60_000) { hits.set(key, { start: now, count: 1 }); return true; }
+    e.count += 1;
+    return e.count <= perMinute;
+  };
+}
+
+function validateMessages(messages) {
+  if (!Array.isArray(messages) || messages.length === 0) return 'messages must be a non-empty array';
+  if (messages.length > 200) return 'too many messages';
+  for (const m of messages) {
+    if (!m || typeof m !== 'object') return 'invalid message';
+    if (!['system', 'user', 'assistant'].includes(m.role)) return `unsupported role: ${m.role}`;
+    if (typeof m.content !== 'string') return 'message content must be a string';
+  }
+  return null;
+}
+
+// ---------- server ----------
+function createServer(cfg, { fetchImpl = globalThis.fetch, logger = console } = {}) {
+  const allow = createRateLimiter(cfg.rateLimitPerMin);
+
+  function authorize(req, res) {
+    const h = req.headers['authorization'] || '';
+    const token = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
+    if (!token || !safeEqual(token, cfg.appToken)) { apiError(res, 401, 'Invalid or missing access token', 'authentication_error'); return false; }
+    const ip = req.socket.remoteAddress || 'unknown';
+    if (!allow(ip)) { apiError(res, 429, 'Too many requests, slow down', 'rate_limit_error'); return false; }
+    return true;
+  }
+
+  function resolveModel(requested) {
+    const model = (typeof requested === 'string' && requested.trim()) ? requested.trim() : cfg.defaultModel;
+    if (cfg.allowedModels.length && !cfg.allowedModels.includes(model)) return { error: `Model "${model}" is not allowed on this server` };
+    return { model };
+  }
+
+  async function pipeUpstream(upstream, res, fallbackType) {
+    const headers = { 'Content-Type': upstream.headers.get('content-type') || fallbackType, 'Cache-Control': 'no-cache' };
+    res.writeHead(upstream.status, headers);
+    if (!upstream.body) { res.end(); return; }
+    const stream = Readable.fromWeb(upstream.body);
+    res.on('close', () => stream.destroy());
+    stream.on('error', () => res.destroy());
+    stream.pipe(res);
+  }
+
+  async function handleChat(req, res) {
+    let body;
+    try { body = JSON.parse(await readBody(req, cfg.maxBodyBytes)); } catch (e) {
+      return apiError(res, e.status || 400, e.status ? e.message : 'Body must be valid JSON');
+    }
+    const err = validateMessages(body.messages);
+    if (err) return apiError(res, 400, err);
+    const { model, error } = resolveModel(body.model);
+    if (error) return apiError(res, 400, error);
+
+    const payload = {};
+    for (const k of CHAT_FIELDS) if (body[k] !== undefined) payload[k] = body[k];
+    payload.model = model;
+    payload.max_tokens = Math.min(Number(payload.max_tokens) || cfg.maxTokensCap, cfg.maxTokensCap);
+
+    const started = Date.now();
+    let upstream;
+    try {
+      upstream = await fetchImpl(`${cfg.baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.apiKey}` },
+        body: JSON.stringify(payload),
+      });
+    } catch (e) {
+      logger.error(`[chat] upstream unreachable: ${e.message}`);
+      return apiError(res, 502, 'AI provider is unreachable', 'upstream_error');
+    }
+    logger.log(`[chat] model=${model} stream=${!!payload.stream} status=${upstream.status} ${Date.now() - started}ms`);
+    await pipeUpstream(upstream, res, payload.stream ? 'text/event-stream' : 'application/json');
+  }
+
+  async function handleSpeech(req, res) {
+    if (!cfg.ttsEnabled) return apiError(res, 404, 'Cloud TTS is disabled on this server');
+    let body;
+    try { body = JSON.parse(await readBody(req, 64 * 1024)); } catch (e) {
+      return apiError(res, e.status || 400, e.status ? e.message : 'Body must be valid JSON');
+    }
+    const input = typeof body.input === 'string' ? body.input.trim() : '';
+    if (!input) return apiError(res, 400, 'input is required');
+    if (input.length > 4096) return apiError(res, 400, 'input is too long (max 4096 chars)');
+    const voice = TTS_VOICES.includes(body.voice) ? body.voice : 'nova';
+    const speed = Math.min(Math.max(Number(body.speed) || 1, 0.25), 4);
+    const payload = { model: cfg.ttsModel, input, voice, speed, response_format: 'mp3' };
+    if (typeof body.instructions === 'string' && body.instructions.length <= 1000) payload.instructions = body.instructions;
+    let upstream;
+    try {
+      upstream = await fetchImpl(`${cfg.ttsBaseUrl}/audio/speech`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.ttsApiKey}` },
+        body: JSON.stringify(payload),
+      });
+    } catch (e) {
+      logger.error(`[tts] upstream unreachable: ${e.message}`);
+      return apiError(res, 502, 'TTS provider is unreachable', 'upstream_error');
+    }
+    logger.log(`[tts] voice=${voice} chars=${input.length} status=${upstream.status}`);
+    await pipeUpstream(upstream, res, 'audio/mpeg');
+  }
+
+  function handleModels(res) {
+    const ids = cfg.allowedModels.length ? cfg.allowedModels : [cfg.defaultModel];
+    sendJson(res, 200, {
+      object: 'list',
+      data: ids.map((id) => ({ id, object: 'model', owned_by: 'mia-backend' })),
+      default_model: cfg.defaultModel,
+      tts: { enabled: cfg.ttsEnabled, voices: cfg.ttsEnabled ? TTS_VOICES : [] },
+    });
+  }
+
+  return http.createServer(async (req, res) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    try {
+      const url = new URL(req.url, 'http://localhost');
+      const route = `${req.method} ${url.pathname.replace(/\/+$/, '') || '/'}`;
+      switch (route) {
+        case 'GET /health':
+        case 'GET /':
+          return sendJson(res, 200, { status: 'ok', service: 'mia-ai-backend' });
+        case 'GET /v1/models':
+          if (!authorize(req, res)) return;
+          return handleModels(res);
+        case 'POST /v1/chat/completions':
+          if (!authorize(req, res)) return;
+          return await handleChat(req, res);
+        case 'POST /v1/audio/speech':
+          if (!authorize(req, res)) return;
+          return await handleSpeech(req, res);
+        default:
+          return apiError(res, 404, 'Not found');
+      }
+    } catch (e) {
+      logger.error(`[server] ${e.stack || e.message}`);
+      if (!res.headersSent) apiError(res, 500, 'Internal server error', 'server_error');
+      else res.destroy();
+    }
+  });
+}
+
+if (require.main === module) {
+  loadDotEnv();
+  const { cfg, problems } = readConfig();
+  if (problems.length) {
+    console.error('Configuration error:\n  - ' + problems.join('\n  - ') + '\nCopy .env.example to .env and fill it in.');
+    process.exit(1);
+  }
+  createServer(cfg).listen(cfg.port, '0.0.0.0', () => {
+    console.log(`Mia AI backend listening on :${cfg.port} → ${cfg.baseUrl} (default model ${cfg.defaultModel})`);
+  });
+}
+
+module.exports = { createServer, readConfig, validateMessages };
