@@ -24,6 +24,7 @@ class AssistantTest {
     @Test fun quickCommandsAfterTheName() {
         assertEquals(WakeWordService.QuickCommand.HOME, WakeWordService.quickCommand("""{"partial" : "соню закрий"}"""))
         assertEquals(WakeWordService.QuickCommand.HOME, WakeWordService.quickCommand("""{"text" : "софіє вийди"}"""))
+        assertEquals(WakeWordService.QuickCommand.HOME, WakeWordService.quickCommand("""{"text" : "соню на головний екран"}"""))
         assertEquals(WakeWordService.QuickCommand.BACK, WakeWordService.quickCommand("""{"text" : "соня назад"}"""))
         assertEquals(null, WakeWordService.quickCommand("""{"partial" : "соню"}"""))
         assertEquals(null, WakeWordService.quickCommand("""{"text" : "соню відкрий ютуб"}"""))

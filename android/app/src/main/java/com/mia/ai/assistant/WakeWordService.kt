@@ -231,7 +231,7 @@ class WakeWordService : Service() {
         val WAKE_FORMS = listOf("софія", "софіє", "софію", "софійко", "софійка", "соня", "соню", "сонечко")
 
         /** Words for "close the app / go home" and "back" said right after her name. */
-        private val HOME_WORDS = listOf("закрий", "закрити", "вийди", "вийти", "додому", "згорни", "зверни", "виходь")
+        private val HOME_WORDS = listOf("закрий", "закрити", "вийди", "вийти", "додому", "згорни", "зверни", "виходь", "головний", "головну")
         private val BACK_WORDS = listOf("назад")
 
         /** "соню закрий" → HOME, "софіє назад" → BACK, anything else → null (a voice call). */
