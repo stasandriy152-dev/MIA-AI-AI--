@@ -148,6 +148,14 @@ class MiaBrain(
         }
     }
 
+    /**
+     * A turn that happened outside [send] (the live voice call stores its own transcripts):
+     * update long-term memory and summaries the same way as after a typed message.
+     */
+    fun afterExternalTurn(conversationId: Long) {
+        appScope.launch { afterTurn(conversationId, settings.current()) }
+    }
+
     /** Starts a fresh conversation; the previous one gets a final summary in the background. */
     suspend fun startNewConversation(): Long {
         val previous = chat.activeConversationId()

@@ -32,6 +32,27 @@ data class SpeechRequest(val input: String, val voice: String, val speed: Float,
 @Serializable
 data class ResponseFormat(val type: String)
 
+/** Asks the Sofia AI backend for a short-lived live voice token (Gemini Live or OpenAI Realtime). */
+@Serializable
+data class LiveSessionRequest(
+    val provider: String? = null,
+    val voice: String,
+    val language: String,
+    val instructions: String,
+    val fast: Boolean = false,
+    val speed: Float = 1f,
+)
+
+/** Backend answer: a single-use [token] valid only for opening one voice session at [wsUrl]. */
+@Serializable
+data class LiveTicket(
+    val provider: String = "gemini",
+    val token: String,
+    val model: String,
+    @SerialName("ws_url") val wsUrl: String,
+    val voice: String? = null,
+)
+
 @Serializable
 data class ChatRequest(
     val model: String? = null,
@@ -53,7 +74,7 @@ private data class ModelsResponse(val data: List<ModelInfo> = emptyList()) {
     @Serializable data class ModelInfo(val id: String)
 }
 
-enum class ErrorKind { NOT_CONFIGURED, NO_MODEL, AUTH, RATE_LIMIT, NETWORK, SERVER, BAD_REQUEST, OTHER }
+enum class ErrorKind { NOT_CONFIGURED, NO_MODEL, AUTH, NO_CREDIT, RATE_LIMIT, NETWORK, SERVER, BAD_REQUEST, OTHER }
 
 class LlmException(val kind: ErrorKind, message: String, val code: Int = 0) : Exception(message)
 
@@ -164,6 +185,17 @@ class LlmClient(private val http: OkHttpClient, private val connection: suspend 
         return executeBytes(req)
     }
 
+    /** Mints a single-use token for a live voice session (the real API keys stay on the backend). */
+    suspend fun liveSession(request: LiveSessionRequest): LiveTicket {
+        val c = conn()
+        val payload = json.encodeToString(LiveSessionRequest.serializer(), request)
+        val req = Request.Builder().url("${c.base}/live/session").auth(c.token)
+            .post(payload.toRequestBody(jsonType)).build()
+        val text = execute(req)
+        return runCatching { json.decodeFromString(LiveTicket.serializer(), text) }
+            .getOrElse { throw LlmException(ErrorKind.SERVER, "Unexpected response from the voice server") }
+    }
+
     private fun parseCompletion(raw: String): String {
         val resp = runCatching { json.decodeFromString(ChatResponse.serializer(), raw) }
             .getOrElse { throw LlmException(ErrorKind.SERVER, "Unexpected response from AI server") }
@@ -203,7 +235,8 @@ class LlmClient(private val http: OkHttpClient, private val connection: suspend 
         }.getOrNull() ?: body.take(200).ifBlank { "HTTP ${resp.code}" }
         val kind = when (resp.code) {
             401, 403 -> ErrorKind.AUTH
-            429 -> ErrorKind.RATE_LIMIT
+            // OpenAI answers 429 with code "insufficient_quota" when the account has no paid credit.
+            429 -> if (body.contains("insufficient_quota")) ErrorKind.NO_CREDIT else ErrorKind.RATE_LIMIT
             400, 404, 422 -> ErrorKind.BAD_REQUEST
             in 500..599 -> ErrorKind.SERVER
             else -> ErrorKind.OTHER
