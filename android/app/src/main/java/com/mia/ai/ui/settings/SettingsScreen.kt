@@ -65,6 +65,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mia.ai.BuildConfig
 import com.mia.ai.R
 import com.mia.ai.data.settings.ApiMode
+import com.mia.ai.data.settings.LiveProvider
+import com.mia.ai.data.settings.VoiceEngine
 import com.mia.ai.data.settings.AppSettings
 import com.mia.ai.data.settings.ThemeChoice
 import com.mia.ai.data.settings.TtsEngine
@@ -307,6 +309,33 @@ private fun VoiceSection(vm: SettingsViewModel, s: AppSettings) {
     val sample = stringResource(R.string.voice_sample)
 
     SectionCard(stringResource(R.string.section_voice)) {
+        ChoiceRow(
+            stringResource(R.string.voice_engine),
+            listOf(VoiceEngine.LIVE to stringResource(R.string.voice_engine_live), VoiceEngine.CLASSIC to stringResource(R.string.voice_engine_classic)),
+            s.voiceEngine,
+        ) { v -> vm.update { it.copy(voiceEngine = v) } }
+        Text(stringResource(R.string.voice_engine_hint), color = p.textSecondary, style = MaterialTheme.typography.bodyMedium)
+        if (s.voiceEngine == VoiceEngine.LIVE) {
+            ChoiceRow(
+                stringResource(R.string.live_provider),
+                listOf(
+                    LiveProvider.AUTO to stringResource(R.string.live_provider_auto),
+                    LiveProvider.GEMINI to stringResource(R.string.live_provider_gemini),
+                    LiveProvider.OPENAI to stringResource(R.string.live_provider_openai),
+                ),
+                s.liveProvider,
+            ) { v -> vm.update { it.copy(liveProvider = v) } }
+            Text(stringResource(R.string.live_provider_hint), color = p.textSecondary, style = MaterialTheme.typography.bodyMedium)
+            if (s.liveProvider != LiveProvider.OPENAI) {
+                ChoiceRow(stringResource(R.string.gemini_voice_choice), vm.geminiVoices.map { it to it }, s.geminiVoice) { v -> vm.update { it.copy(geminiVoice = v) } }
+                Text(stringResource(R.string.gemini_voice_hint), color = p.textSecondary, style = MaterialTheme.typography.bodyMedium)
+            }
+            if (s.liveProvider != LiveProvider.GEMINI) {
+                ChoiceRow(stringResource(R.string.openai_voice_choice), listOf("marin" to "Marin", "cedar" to "Cedar"), s.liveVoice) { v -> vm.update { it.copy(liveVoice = v) } }
+                Text(stringResource(R.string.live_voice_hint), color = p.textSecondary, style = MaterialTheme.typography.bodyMedium)
+                SwitchRow(stringResource(R.string.live_economy), s.liveEconomy, stringResource(R.string.live_economy_hint)) { v -> vm.update { it.copy(liveEconomy = v) } }
+            }
+        }
         SwitchRow(stringResource(R.string.auto_speak), s.autoSpeak, stringResource(R.string.auto_speak_hint)) { v -> vm.update { it.copy(autoSpeak = v) } }
         SwitchRow(stringResource(R.string.voice_auto_send), s.voiceAutoSend) { v -> vm.update { it.copy(voiceAutoSend = v) } }
         ChoiceRow(

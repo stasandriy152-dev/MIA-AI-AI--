@@ -75,6 +75,57 @@ Output format:
         else "MEMORY (facts you know about the user, saved from earlier chats):\n" +
             memories.joinToString("\n") { "- [${it.category}] ${it.content}" }
 
+    /** Rules for a live voice call: replace the text-chat formatting rules (no mood tag, no emojis). */
+    private val voiceRules = """
+You are in a live VOICE call with the user, talking out loud in real time.
+- Sound like a real, warm young woman, not like a text being read: natural intonation, emotion in your voice, small pauses, a soft laugh or a thoughtful "хм" when it fits.
+- Keep turns short and conversational (usually 1–3 sentences) unless the user asks for more; let the user talk.
+- Vary your phrasing and rhythm; never repeat the same opener or catchphrase.
+- Listen to how the user sounds (tired, happy, sad, excited) and react to their mood.
+- Joke and tease gently when the moment is right; be tender and calm when the user needs support.
+- If the user interrupts you, stop and listen, then answer what they said.
+- Never read out emojis, markdown, lists, tags or stage directions.
+- Speak Ukrainian with natural native pronunciation by default; switch language only if the user asks or speaks another language.
+""".trimIndent()
+
+    /** System prompt for the live voice mode: personality + memory + the latest chat messages. */
+    suspend fun voicePrompt(s: AppSettings, conversationId: Long?): String {
+        val textRules = rules.substringBefore("Output format:").lines().filterNot { it.contains("Emojis:") }.joinToString("\n")
+        val memories = memory.top(MAX_MEMORIES)
+        val summaries = chat.recentSummaries(conversationId ?: -1, 3)
+        val currentSummary = conversationId?.let { chat.conversation(it)?.summary }
+        val recent = conversationId?.let { chat.lastMessages(it, VOICE_RECENT_MESSAGES) }.orEmpty()
+        return buildString {
+            appendLine(personality(s))
+            appendLine(textRules.trim())
+            appendLine()
+            appendLine(voiceRules)
+            appendLine()
+            appendLine("Speak ${languageName(s.language)} by default.")
+            appendLine("Current local date and time: ${nowString()}.")
+            if (s.userName.isNotBlank()) appendLine("The user's name: ${s.userName}.")
+            appendLine()
+            appendLine(memoryBlock(memories))
+            if (summaries.isNotEmpty()) {
+                appendLine()
+                appendLine("SUMMARIES of your recent previous conversations (most recent first):")
+                summaries.forEach { appendLine("- ${it.summary}") }
+            }
+            if (!currentSummary.isNullOrBlank()) {
+                appendLine()
+                appendLine("Summary of the earlier part of THIS conversation: $currentSummary")
+            }
+            if (recent.isNotEmpty()) {
+                appendLine()
+                appendLine("LATEST MESSAGES of this conversation (oldest first) — continue naturally from here:")
+                recent.forEach { m ->
+                    val who = if (m.role == com.mia.ai.data.db.Roles.USER) "User" else "Sofia"
+                    appendLine("$who: ${m.content.take(600)}")
+                }
+            }
+        }
+    }
+
     suspend fun systemPrompt(s: AppSettings, conversationId: Long?): String {
         val memories = memory.top(MAX_MEMORIES)
         val summaries = chat.recentSummaries(conversationId ?: -1, 3)
@@ -102,5 +153,6 @@ Output format:
 
     companion object {
         const val MAX_MEMORIES = 40
+        const val VOICE_RECENT_MESSAGES = 12
     }
 }

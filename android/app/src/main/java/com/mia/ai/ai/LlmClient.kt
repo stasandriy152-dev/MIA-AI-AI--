@@ -32,6 +32,27 @@ data class SpeechRequest(val input: String, val voice: String, val speed: Float,
 @Serializable
 data class ResponseFormat(val type: String)
 
+/** Asks the Sofia AI backend for a short-lived live voice token (Gemini Live or OpenAI Realtime). */
+@Serializable
+data class LiveSessionRequest(
+    val provider: String? = null,
+    val voice: String,
+    val language: String,
+    val instructions: String,
+    val fast: Boolean = false,
+    val speed: Float = 1f,
+)
+
+/** Backend answer: a single-use [token] valid only for opening one voice session at [wsUrl]. */
+@Serializable
+data class LiveTicket(
+    val provider: String = "gemini",
+    val token: String,
+    val model: String,
+    @SerialName("ws_url") val wsUrl: String,
+    val voice: String? = null,
+)
+
 @Serializable
 data class ChatRequest(
     val model: String? = null,
@@ -162,6 +183,17 @@ class LlmClient(private val http: OkHttpClient, private val connection: suspend 
         val req = Request.Builder().url("${c.base}/audio/speech").auth(c.token)
             .post(payload.toRequestBody(jsonType)).build()
         return executeBytes(req)
+    }
+
+    /** Mints a single-use token for a live voice session (the real API keys stay on the backend). */
+    suspend fun liveSession(request: LiveSessionRequest): LiveTicket {
+        val c = conn()
+        val payload = json.encodeToString(LiveSessionRequest.serializer(), request)
+        val req = Request.Builder().url("${c.base}/live/session").auth(c.token)
+            .post(payload.toRequestBody(jsonType)).build()
+        val text = execute(req)
+        return runCatching { json.decodeFromString(LiveTicket.serializer(), text) }
+            .getOrElse { throw LlmException(ErrorKind.SERVER, "Unexpected response from the voice server") }
     }
 
     private fun parseCompletion(raw: String): String {

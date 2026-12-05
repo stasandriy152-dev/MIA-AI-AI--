@@ -8,6 +8,14 @@ import com.mia.ai.ai.LlmException
 import com.mia.ai.ai.Mood
 import com.mia.ai.data.db.Sources
 import com.mia.ai.data.settings.AppSettings
+import com.mia.ai.data.settings.VoiceEngine
+import com.mia.ai.voice.live.LiveError
+import com.mia.ai.voice.live.LiveErrorKind
+import com.mia.ai.voice.live.LiveState
+import com.mia.ai.voice.live.LiveStatus
+import com.mia.ai.voice.live.LiveVoiceController
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import com.mia.ai.voice.ListenState
 import com.mia.ai.voice.SpeechInput
 import kotlinx.coroutines.Job
@@ -23,21 +31,36 @@ import kotlinx.coroutines.launch
 
 enum class VoicePhase { IDLE, LISTENING, THINKING, SPEAKING }
 
+/** Which engine the voice screen is using right now. */
+enum class VoiceMode { LIVE, CLASSIC }
+
 data class VoiceUiState(
     val phase: VoicePhase = VoicePhase.IDLE,
     val heard: String = "",
     val reply: String = "",
     val handsFree: Boolean = true,
     val error: LlmException? = null,
+    /** Live voice failed and the screen switched to the Android backup mode; shows why. */
+    val fallbackReason: LiveError? = null,
 )
 
 class VoiceViewModel(private val c: AppContainer) : ViewModel() {
     val settings: StateFlow<AppSettings> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
     val mood: StateFlow<Mood> = c.brain.mood
-    val speaking: StateFlow<Boolean> = c.tts.speaking
+    val live = LiveVoiceController(c, viewModelScope)
+    val liveState: StateFlow<LiveState> = live.state
+
+    private val _mode = MutableStateFlow(VoiceMode.LIVE)
+    val mode: StateFlow<VoiceMode> = _mode.asStateFlow()
+
+    /** Sofia is talking (live call or backup TTS). */
+    val speaking: StateFlow<Boolean> = combine(c.tts.speaking, live.speaking) { a, b -> a || b }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     /** Mouth state from the real speech audio, read by the 3D avatar every frame. */
-    val lipSync: () -> com.mia.ai.voice.LipFrame = c.tts::lipFrame
+    val lipSync: () -> com.mia.ai.voice.LipFrame = {
+        if (_mode.value == VoiceMode.LIVE) live.lipFrame() else c.tts.lipFrame()
+    }
 
     private val _ui = MutableStateFlow(VoiceUiState())
     val ui: StateFlow<VoiceUiState> = _ui.asStateFlow()
@@ -50,6 +73,22 @@ class VoiceViewModel(private val c: AppContainer) : ViewModel() {
     private var active = true
 
     init {
+        viewModelScope.launch {
+            val s = c.settings.settings.first()
+            _mode.value = if (s.voiceEngine == VoiceEngine.LIVE) VoiceMode.LIVE else VoiceMode.CLASSIC
+        }
+        // Live voice failed to start: switch to the Android backup mode and keep talking.
+        viewModelScope.launch {
+            live.state.collect { st ->
+                val err = st.error
+                if (st.status == LiveStatus.FAILED && err != null && _mode.value == VoiceMode.LIVE) {
+                    live.clearError()
+                    _mode.value = VoiceMode.CLASSIC
+                    _ui.update { it.copy(fallbackReason = err) }
+                    if (err.kind != LiveErrorKind.MIC && err.kind != LiveErrorKind.NOT_CONFIGURED && speech.isAvailable && active) startListening()
+                }
+            }
+        }
         // When Sofia finishes speaking, continue the conversation hands-free.
         viewModelScope.launch {
             c.tts.speaking.drop(1).collect { isSpeaking ->
@@ -78,8 +117,37 @@ class VoiceViewModel(private val c: AppContainer) : ViewModel() {
 
     fun stopListening() = speech.stop()
 
+    /** Starts the live call (the screen has already got the microphone permission). */
+    fun startLive() {
+        if (!active) return
+        c.tts.stop()
+        speech.cancel()
+        _ui.update { it.copy(fallbackReason = null) }
+        live.start()
+    }
+
+    fun endLive() = live.stop()
+
+    fun toggleMute() = live.setMuted(!live.state.value.muted)
+
+    /** Back from the backup mode to live voice. */
+    fun useLive() {
+        speech.cancel()
+        c.tts.stop()
+        _ui.update { it.copy(phase = VoicePhase.IDLE, fallbackReason = null) }
+        _mode.value = VoiceMode.LIVE
+    }
+
+    fun useClassic() {
+        live.stop()
+        _mode.value = VoiceMode.CLASSIC
+    }
+
+    fun dismissFallbackNotice() = _ui.update { it.copy(fallbackReason = null) }
+
     /** Interrupts Sofia's speech (and stops the hands-free loop until the mic is tapped again). */
     fun interrupt() {
+        if (_mode.value == VoiceMode.LIVE) { live.interrupt(); return }
         _ui.update { it.copy(phase = VoicePhase.IDLE) }
         c.tts.stop()
         turn?.cancel()
@@ -112,6 +180,7 @@ class VoiceViewModel(private val c: AppContainer) : ViewModel() {
         active = false
         speech.cancel()
         c.tts.stop()
+        live.stop()
     }
 
     fun onResume() { active = true }
@@ -119,6 +188,7 @@ class VoiceViewModel(private val c: AppContainer) : ViewModel() {
     override fun onCleared() {
         speech.destroy()
         c.tts.stop()
+        live.release()
         super.onCleared()
     }
 }

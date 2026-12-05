@@ -13,6 +13,7 @@
  *   GET  /v1/models              — models the app may use (auth)
  *   POST /v1/chat/completions    — proxied chat completion, streaming supported (auth)
  *   POST /v1/audio/speech        — proxied cloud TTS, returns audio (auth, optional)
+ *   POST /v1/live/session        — mints a short-lived token for live voice: Gemini Live or OpenAI Realtime (auth)
  */
 const http = require('node:http');
 const crypto = require('node:crypto');
@@ -51,6 +52,16 @@ function readConfig(env = process.env) {
     rateLimitPerMin: parseInt(env.RATE_LIMIT_PER_MIN || '60', 10),
     maxTokensCap: parseInt(env.MAX_TOKENS_CAP || '2048', 10),
     maxBodyBytes: parseInt(env.MAX_BODY_KB || '512', 10) * 1024,
+    // Live voice: Gemini Live (free tier) when GEMINI_API_KEY is set, OpenAI Realtime as the paid option.
+    liveEnabled: (env.LIVE_ENABLED || env.REALTIME_ENABLED || 'true').toLowerCase() === 'true',
+    geminiKey: env.GEMINI_API_KEY || '',
+    geminiLiveBase: (env.GEMINI_LIVE_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, ''),
+    geminiLiveModel: env.GEMINI_LIVE_MODEL || 'gemini-3.8-live',
+    openaiKey: env.OPENAI_API_KEY || '',
+    openaiBase: (env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, ''),
+    realtimeModel: env.REALTIME_MODEL || 'gpt-realtime-2.1',
+    realtimeModelFast: env.REALTIME_MODEL_FAST || 'gpt-realtime-2.1-mini',
+    realtimeTranscribeModel: env.REALTIME_TRANSCRIBE_MODEL || 'gpt-4o-mini-transcribe',
   };
   const problems = [];
   if (!cfg.apiKey) problems.push('Set GEMINI_API_KEY (free) or OPENAI_API_KEY');
@@ -58,7 +69,10 @@ function readConfig(env = process.env) {
   return { cfg, problems };
 }
 
-const TTS_VOICES = ['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer', 'verse'];
+const TTS_VOICES = ['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer', 'verse', 'marin', 'cedar'];
+// Voices of the OpenAI Realtime API (marin and cedar are the most natural ones).
+const REALTIME_VOICES = ['marin', 'cedar', 'coral', 'shimmer', 'sage', 'ballad', 'alloy', 'ash', 'echo', 'verse'];
+const REALTIME_MAX_INSTRUCTIONS = 24000;
 const CHAT_FIELDS = ['model', 'messages', 'temperature', 'top_p', 'max_tokens', 'stream',
   'presence_penalty', 'frequency_penalty', 'response_format', 'stop', 'seed'];
 
@@ -213,6 +227,132 @@ function createServer(cfg, { fetchImpl = globalThis.fetch, logger = console } = 
     await pipeUpstream(upstream, res, 'audio/mpeg');
   }
 
+  /**
+   * Live voice. The app asks for a short-lived, single-use token and then talks to the voice model directly
+   * over a WebSocket. The real API keys never leave this server.
+   *  - Gemini Live (free tier): token from /v1beta/auth_tokens; the app sends its own session setup.
+   *  - OpenAI Realtime (paid): client secret from /realtime/client_secrets with the session config baked in.
+   */
+  async function handleLiveSession(req, res) {
+    if (!cfg.liveEnabled) return apiError(res, 404, 'Live voice is disabled on this server');
+    let body;
+    try { body = JSON.parse((await readBody(req, cfg.maxBodyBytes)) || '{}'); } catch (e) {
+      return apiError(res, e.status || 400, e.status ? e.message : 'Body must be valid JSON');
+    }
+    const wanted = body.provider === 'openai' || body.provider === 'gemini' ? body.provider : null;
+    const provider = wanted === 'openai' && cfg.openaiKey ? 'openai'
+      : wanted === 'gemini' && cfg.geminiKey ? 'gemini'
+      : cfg.geminiKey ? 'gemini' : cfg.openaiKey ? 'openai' : null;
+    if (!provider) return apiError(res, 503, 'No API key for live voice on this server', 'server_error');
+    if (provider === 'gemini') return geminiLiveToken(res);
+    return openaiRealtimeSecret(res, body);
+  }
+
+  async function geminiLiveToken(res) {
+    const now = Date.now();
+    const payload = {
+      uses: 1,
+      expireTime: new Date(now + 30 * 60_000).toISOString(),
+      newSessionExpireTime: new Date(now + 2 * 60_000).toISOString(),
+    };
+    let upstream;
+    try {
+      upstream = await fetchImpl(`${cfg.geminiLiveBase}/auth_tokens`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.geminiKey },
+        body: JSON.stringify(payload),
+      });
+    } catch (e) {
+      logger.error(`[live] gemini unreachable: ${e.message}`);
+      return apiError(res, 502, 'AI provider is unreachable', 'upstream_error');
+    }
+    const data = await upstreamJson(upstream, res, 'gemini');
+    if (!data) return;
+    const token = data.name || (data.token && data.token.name);
+    if (!token) return apiError(res, 502, 'Gemini did not return a token', 'upstream_error');
+    const host = new URL(cfg.geminiLiveBase).host;
+    sendJson(res, 200, {
+      provider: 'gemini',
+      token,
+      model: cfg.geminiLiveModel,
+      ws_url: `wss://${host}/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained`,
+      expires_at: payload.expireTime,
+    }, { 'Cache-Control': 'no-store' });
+  }
+
+  async function openaiRealtimeSecret(res, body) {
+    const voice = REALTIME_VOICES.includes(body.voice) ? body.voice : 'marin';
+    const model = body.fast === true ? cfg.realtimeModelFast : cfg.realtimeModel;
+    const language = typeof body.language === 'string' && /^[a-z]{2}$/.test(body.language) ? body.language : 'uk';
+    let instructions = typeof body.instructions === 'string' ? body.instructions.trim() : '';
+    if (instructions.length > REALTIME_MAX_INSTRUCTIONS) instructions = instructions.slice(0, REALTIME_MAX_INSTRUCTIONS);
+    if (!instructions) instructions = 'You are Sofia, a warm, gentle and witty AI companion. Speak Ukrainian naturally unless asked otherwise.';
+    const speed = Math.min(Math.max(Number(body.speed) || 1, 0.5), 1.5);
+    const payload = {
+      expires_after: { anchor: 'created_at', seconds: 120 },
+      session: {
+        type: 'realtime',
+        model,
+        instructions,
+        audio: {
+          input: {
+            format: { type: 'audio/pcm', rate: 24000 },
+            noise_reduction: { type: 'near_field' },
+            transcription: { model: cfg.realtimeTranscribeModel, language },
+            turn_detection: { type: 'semantic_vad', eagerness: 'auto', create_response: true, interrupt_response: true },
+          },
+          output: { format: { type: 'audio/pcm', rate: 24000 }, voice, speed },
+        },
+      },
+    };
+    let upstream;
+    try {
+      upstream = await fetchImpl(`${cfg.openaiBase}/realtime/client_secrets`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${cfg.openaiKey}`,
+          'OpenAI-Safety-Identifier': crypto.createHash('sha256').update(cfg.appToken).digest('hex').slice(0, 32),
+        },
+        body: JSON.stringify(payload),
+      });
+    } catch (e) {
+      logger.error(`[live] openai unreachable: ${e.message}`);
+      return apiError(res, 502, 'AI provider is unreachable', 'upstream_error');
+    }
+    const data = await upstreamJson(upstream, res, 'openai');
+    if (!data) return;
+    const token = data.value || (data.client_secret && data.client_secret.value);
+    if (!token) return apiError(res, 502, 'OpenAI did not return a client secret', 'upstream_error');
+    const host = new URL(cfg.openaiBase).host;
+    sendJson(res, 200, {
+      provider: 'openai',
+      token,
+      model,
+      voice,
+      ws_url: `wss://${host}/v1/realtime?model=${encodeURIComponent(model)}`,
+      expires_at: data.expires_at || null,
+    }, { 'Cache-Control': 'no-store' });
+  }
+
+  /** Reads an upstream JSON answer; on error responds to the app and returns null. */
+  async function upstreamJson(upstream, res, name) {
+    const text = await upstream.text();
+    logger.log(`[live] ${name} token status=${upstream.status}`);
+    if (!upstream.ok) {
+      let message = `${name} returned HTTP ${upstream.status}`;
+      try { message = JSON.parse(text).error.message || message; } catch (_) { /* keep default */ }
+      // A bad server-side key is a server problem, not the app's token: never answer 401 for it.
+      const status = upstream.status === 401 || upstream.status === 403 ? 502 : upstream.status;
+      apiError(res, status, message, 'upstream_error');
+      return null;
+    }
+    try { return JSON.parse(text); } catch (_) {
+      apiError(res, 502, `Unexpected response from ${name}`, 'upstream_error');
+      return null;
+    }
+  }
+
   function handleModels(res) {
     const ids = cfg.allowedModels.length ? cfg.allowedModels : [cfg.defaultModel];
     sendJson(res, 200, {
@@ -220,6 +360,10 @@ function createServer(cfg, { fetchImpl = globalThis.fetch, logger = console } = 
       data: ids.map((id) => ({ id, object: 'model', owned_by: 'mia-backend' })),
       default_model: cfg.defaultModel,
       tts: { enabled: cfg.ttsEnabled, voices: cfg.ttsEnabled ? TTS_VOICES : [] },
+      live: {
+        enabled: cfg.liveEnabled && !!(cfg.geminiKey || cfg.openaiKey),
+        providers: [cfg.geminiKey && 'gemini', cfg.openaiKey && 'openai'].filter(Boolean),
+      },
     });
   }
 
@@ -242,6 +386,9 @@ function createServer(cfg, { fetchImpl = globalThis.fetch, logger = console } = 
         case 'POST /v1/audio/speech':
           if (!authorize(req, res)) return;
           return await handleSpeech(req, res);
+        case 'POST /v1/live/session':
+          if (!authorize(req, res)) return;
+          return await handleLiveSession(req, res);
         default:
           return apiError(res, 404, 'Not found');
       }

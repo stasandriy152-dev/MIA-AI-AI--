@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Requested at runtime only when the user taps the microphone. Never used in the background. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Live voice: call audio mode, loudspeaker / headset routing. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Android 13+: requested only when the user enables reminders / initiatives. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
