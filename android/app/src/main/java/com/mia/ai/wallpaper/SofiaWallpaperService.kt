@@ -39,6 +39,7 @@ import com.mia.ai.ui.avatar.GesturePriority
 import com.mia.ai.ui.avatar.GestureRequest
 import com.mia.ai.ui.avatar.Mat4
 import com.mia.ai.ui.avatar.SOFIA_MODEL_ASSET
+import com.mia.ai.ui.avatar.SOFIA_STAGE_ASSET
 import com.mia.ai.ui.avatar.SofiaClip
 import com.mia.ai.voice.LipFrame
 import java.nio.ByteBuffer
@@ -79,6 +80,8 @@ class SofiaWallpaperService : WallpaperService() {
         private var assetLoader: AssetLoader? = null
         private var resourceLoader: ResourceLoader? = null
         private var asset: FilamentAsset? = null
+        private var stage: FilamentAsset? = null
+        private var stageLoader: ResourceLoader? = null
         private var loading = false
         private var rig: AvatarRig? = null
 
@@ -117,11 +120,12 @@ class SofiaWallpaperService : WallpaperService() {
                 indirectLight = KTX1Loader.createIndirectLight(engine, ibl).also { scene.indirectLight = it }
             }.onFailure { Log.w(TAG, "IBL missing: ${it.message}") }
             sunEntity = EntityManager.get().create()
-            val sun = Colors.cct(6500f)
+            // Key light from the front, above and a little to her right (same as sofiaKeyLight in the app).
+            val sun = Colors.cct(5600f)
             LightManager.Builder(LightManager.Type.DIRECTIONAL)
                 .color(sun[0], sun[1], sun[2])
-                .intensity(100_000f)
-                .direction(0.2f, -1f, -0.4f)
+                .intensity(95_000f)
+                .direction(-0.35f, -0.55f, -0.76f)
                 .castShadows(false)
                 .build(engine, sunEntity)
             scene.addEntity(sunEntity)
@@ -158,6 +162,7 @@ class SofiaWallpaperService : WallpaperService() {
                 val buffer = runCatching { readAsset(SOFIA_MODEL_ASSET) }.getOrElse {
                     Log.e(TAG, "sofia.glb missing", it); null
                 }
+                val stageBuffer = runCatching { readAsset(SOFIA_STAGE_ASSET) }.getOrNull()
                 main.post {
                     if (destroyed || buffer == null) return@post
                     try {
@@ -171,6 +176,15 @@ class SofiaWallpaperService : WallpaperService() {
                     } catch (e: Throwable) {
                         Log.e(TAG, "wallpaper model load failed", e)
                     }
+                    // Glowing backdrop + shadow under her feet; tiny, loaded synchronously, never rotated.
+                    runCatching {
+                        val loader = assetLoader ?: return@runCatching
+                        val st = stageBuffer?.let { loader.createAsset(it) } ?: return@runCatching
+                        ResourceLoader(engine, true).also { stageLoader = it }.loadResources(st)
+                        st.releaseSourceData()
+                        scene.addEntities(st.entities)
+                        stage = st
+                    }.onFailure { Log.w(TAG, "stage not loaded: ${it.message}") }
                 }
             }
         }
@@ -290,6 +304,11 @@ class SofiaWallpaperService : WallpaperService() {
                     scene.removeEntities(a.entities)
                     assetLoader?.destroyAsset(a)
                 }
+                stage?.let { st ->
+                    scene.removeEntities(st.entities)
+                    assetLoader?.destroyAsset(st)
+                }
+                stageLoader?.destroy()
                 resourceLoader?.apply { asyncCancelLoad(); destroy() }
                 assetLoader?.destroy()
                 materialProvider?.apply { destroyMaterials(); destroy() }

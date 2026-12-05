@@ -42,6 +42,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.google.android.filament.Colors
+import com.google.android.filament.Engine
+import com.google.android.filament.LightManager
 import com.google.android.filament.Skybox
 import com.google.android.filament.View
 import com.mia.ai.R
@@ -53,18 +56,37 @@ import io.github.sceneview.SceneView
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.gesture.CameraGestureDetector
+import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.rememberNode
 import io.github.sceneview.rememberNodes
 import io.github.sceneview.rememberView
 import kotlinx.coroutines.CancellationException
 
 /** Asset path of Sofia's 3D model (app/src/main/assets/models/sofia.glb). */
 const val SOFIA_MODEL_ASSET = "models/sofia.glb"
+
+/** Soft glowing backdrop + contact shadow under her feet (tools/avatar/make_stage.py). Optional. */
+const val SOFIA_STAGE_ASSET = "models/stage.glb"
+
+/**
+ * Key light for Sofia: from the front, above and a little to her right (instead of the default light that
+ * shines straight down and leaves her face dark). Slightly warm, so the skin looks alive. Filament allows
+ * one directional light; the image based light fills the shadows.
+ */
+fun sofiaKeyLight(engine: Engine): LightNode =
+    LightNode(engine, LightManager.Type.DIRECTIONAL) {
+        val c = Colors.cct(5600f)
+        color(c[0], c[1], c[2])
+        intensity(95_000f)
+        direction(-0.35f, -0.55f, -0.76f)
+        castShadows(false)
+    }
 
 fun sofiaModelBundled(context: Context): Boolean =
     runCatching { context.assets.list("models")?.contains("sofia.glb") == true }.getOrDefault(false)
@@ -128,6 +150,7 @@ private fun SofiaScene(
     val environmentLoader = rememberEnvironmentLoader(engine)
     val cameraNode = rememberCameraNode(engine)
     val childNodes = rememberNodes()
+    val keyLight = rememberNode { sofiaKeyLight(engine) }
     // Phone-friendly rendering: medium quality colour buffer and dynamic resolution, which lowers the internal
     // resolution on weak GPUs to keep the frame rate smooth.
     val view = rememberView(engine) {
@@ -169,6 +192,11 @@ private fun SofiaScene(
             val instance = modelLoader.loadModelInstance(SOFIA_MODEL_ASSET)
                 ?: throw IllegalStateException("GLB could not be parsed")
             val node = ModelNode(modelInstance = instance, autoAnimate = false, scaleToUnits = null, centerOrigin = null)
+            // The stage does not turn with her (only her own node follows the swipe).
+            runCatching { modelLoader.loadModelInstance(SOFIA_STAGE_ASSET) }
+                .onFailure { Log.w("SofiaAvatar", "stage not loaded: ${it.message}") }
+                .getOrNull()
+                ?.let { childNodes += ModelNode(modelInstance = it, autoAnimate = false, scaleToUnits = null, centerOrigin = null) }
             childNodes += node
             modelNode = node
             val r = try {
@@ -241,6 +269,7 @@ private fun SofiaScene(
             view = view,
             isOpaque = true,
             environment = environment,
+            mainLightNode = keyLight,
             cameraNode = cameraNode,
             childNodes = childNodes,
             // Camera is placed by the rig; our own gestures turn the character and zoom.
