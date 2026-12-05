@@ -278,7 +278,7 @@
     <string name="my_voice">Только мой голос</string>
     <string name="my_voice_hint">Запиши свой голос, и София будет отзываться на «Соня» только тебе. Голос остаётся на телефоне.</string>
     <string name="my_voice_on">Включено: София отзывается только на твой голос. Если часто не слышит тебя, запиши голос ещё раз.</string>
-    <string name="my_voice_say" formatted="true">Скажи «Соня» ещё %1$d раз(а) обычным голосом</string>
+    <string name="my_voice_say" formatted="true">Скажи «Соня, привет!» ещё %1$d раз(а) обычным голосом, с паузой между разами</string>
     <string name="my_voice_failed">Не удалось записать голос. Проверь интернет и микрофон и попробуй ещё.</string>
     <string name="my_voice_record">Записать мой голос</string>
     <string name="my_voice_again">Записать ещё раз</string>
@@ -291,4 +291,6 @@
     <string name="outfit_navy">Синее</string>
     <string name="outfit_rose">Розовое</string>
     <string name="outfit_white">Белое</string>
+    <string name="wake_notification_asleep">Сплю. Скажи «Соня, проснись», чтобы разбудить</string>
+    <string name="wake_up_action">Разбудить</string>
 </resources>

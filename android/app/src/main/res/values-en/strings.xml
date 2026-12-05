@@ -278,7 +278,7 @@
     <string name="my_voice">Only my voice</string>
     <string name="my_voice_hint">Record your voice and Sofia answers \"Sonya\" only to you. The voice stays on the phone.</string>
     <string name="my_voice_on">On: Sofia answers only to your voice. If she often misses you, record your voice again.</string>
-    <string name="my_voice_say" formatted="true">Say \"Sonya\" %1$d more time(s) in your normal voice</string>
+    <string name="my_voice_say" formatted="true">Say \"Sonya, hi!\" %1$d more time(s) in your normal voice, pausing in between</string>
     <string name="my_voice_failed">Couldn\'t record the voice. Check the internet and microphone and try again.</string>
     <string name="my_voice_record">Record my voice</string>
     <string name="my_voice_again">Record again</string>
@@ -291,4 +291,6 @@
     <string name="outfit_navy">Navy</string>
     <string name="outfit_rose">Rose</string>
     <string name="outfit_white">White</string>
+    <string name="wake_notification_asleep">Sleeping. Say \"Sonya, wake up\" to wake me</string>
+    <string name="wake_up_action">Wake up</string>
 </resources>

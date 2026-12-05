@@ -24,9 +24,26 @@ class AssistantTest {
     @Test fun quickCommandsAfterTheName() {
         assertEquals(WakeWordService.QuickCommand.HOME, WakeWordService.quickCommand("""{"partial" : "соню закрий"}"""))
         assertEquals(WakeWordService.QuickCommand.HOME, WakeWordService.quickCommand("""{"text" : "софіє вийди"}"""))
+        assertEquals(WakeWordService.QuickCommand.HOME, WakeWordService.quickCommand("""{"text" : "соню на головний екран"}"""))
         assertEquals(WakeWordService.QuickCommand.BACK, WakeWordService.quickCommand("""{"text" : "соня назад"}"""))
         assertEquals(null, WakeWordService.quickCommand("""{"partial" : "соню"}"""))
+        assertEquals(WakeWordService.QuickCommand.SLEEP, WakeWordService.quickCommand("""{"text" : "соню не слухай"}"""))
+        assertEquals(WakeWordService.QuickCommand.SLEEP, WakeWordService.quickCommand("""{"text" : "соню спи"}"""))
+        assertEquals(WakeWordService.QuickCommand.SLEEP, WakeWordService.quickCommand("""{"text" : "соню помовч"}"""))
+        assertEquals(WakeWordService.QuickCommand.WAKE, WakeWordService.quickCommand("""{"text" : "соню прокинься"}"""))
+        assertEquals(WakeWordService.QuickCommand.WAKE, WakeWordService.quickCommand("""{"text" : "соню слухай"}"""))
         assertEquals(null, WakeWordService.quickCommand("""{"text" : "соню відкрий ютуб"}"""))
+    }
+
+    @Test fun wakingUpFromSleep() {
+        assertTrue(WakeWordService.wakesUp("""{"text" : "соня прокинься"}"""))
+        assertTrue(WakeWordService.wakesUp("""{"text" : "соня прокинся"}"""))
+        assertTrue(WakeWordService.wakesUp("""{"text" : "соню соню"}"""))
+        assertTrue(WakeWordService.wakesUp("""{"text" : "соню слухай"}"""))
+        assertFalse(WakeWordService.wakesUp("""{"text" : "соню"}"""))
+        assertFalse(WakeWordService.wakesUp("""{"text" : "соню відкрий ютуб"}"""))
+        assertEquals(52, Voiceprint.spkFrames("""{"spk" : [0.1], "spk_frames" : 52, "text" : "соню"}"""))
+        assertEquals(0, Voiceprint.spkFrames("""{"text" : "соню"}"""))
     }
 
     @Test fun wakeGrammarUsesOnlyKnownWords() {

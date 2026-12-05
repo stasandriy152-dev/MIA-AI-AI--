@@ -34,7 +34,15 @@ class VoiceEnroller(
             val grammar = WakeWordService.buildGrammar(WakeModel.vocabulary(context))
             val rec = grammar?.let { g -> runCatching { Recognizer(m, 16000f, g) }.getOrNull() } ?: Recognizer(m, 16000f)
             rec.setSpeakerModel(spk)
-            speech = SpeechService(rec, 16000f).also { it.startListening(listener) }
+            // The wake word listener may still be letting go of the microphone: try for a few seconds.
+            var service: SpeechService? = null
+            var lastError: Throwable? = null
+            for (attempt in 1..8) {
+                service = runCatching { SpeechService(rec, 16000f) }.onFailure { lastError = it }.getOrNull()
+                if (service != null) break
+                Thread.sleep(400)
+            }
+            speech = (service ?: throw (lastError ?: IllegalStateException("microphone busy"))).also { it.startListening(listener) }
             main.post { onProgress(0) }
         } catch (e: Throwable) {
             Log.w(TAG, "can't record voice: ${e.message}")
@@ -54,7 +62,9 @@ class VoiceEnroller(
     }
 
     private fun take(json: String?) {
-        if (json == null || speech == null || !WakeWordService.isWakeWord(json)) return
+        // Any clear phrase counts: the user was asked to speak, and the offline model may not catch the name.
+        if (json == null || speech == null) return
+        if (Voiceprint.spkFrames(json) < MIN_FRAMES) return
         val v = Voiceprint.parseSpk(json) ?: return
         samples += v
         onProgress(samples.size)
@@ -74,5 +84,9 @@ class VoiceEnroller(
         model = null
     }
 
-    private companion object { const val TAG = "VoiceEnroller" }
+    private companion object {
+        const val TAG = "VoiceEnroller"
+        /** ~0.4 s of speech: shorter sounds (a cough, a click) say little about the voice. */
+        const val MIN_FRAMES = 40
+    }
 }
