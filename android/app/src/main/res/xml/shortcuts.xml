@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press Sofia's icon → "Talk to Sofia" (can also be dragged to the home screen). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="talk"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/widget_talk"
+        android:shortcutLongLabel="@string/shortcut_talk_long">
+        <intent
+            android:action="android.intent.action.ASSIST"
+            android:targetPackage="com.mia.ai"
+            android:targetClass="com.mia.ai.MainActivity" />
+    </shortcut>
+</shortcuts>

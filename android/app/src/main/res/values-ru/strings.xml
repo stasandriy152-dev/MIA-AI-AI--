@@ -254,7 +254,7 @@
     <string name="wake_notification">Скажи «София», и я отвечу</string>
     <string name="wake_turn_off">Выключить</string>
     <string name="wake_word">Отвечать на «София»</string>
-    <string name="wake_word_hint">Скажи «София» в любой момент, и она ответит. Слушает без интернета, никуда не отправляет звук, пока не услышит имя. В первый раз скачает модель (~75 МБ). Немного тратит батарею. После перезагрузки телефона открой Софию один раз.</string>
+    <string name="wake_word_hint">Скажи «София» или «Соня» в любой момент, и она ответит. Слушает без интернета, никуда не отправляет звук, пока не услышит имя. В первый раз скачает модель (~75 МБ). Немного тратит батарею. После перезагрузки телефона открой Софию один раз.</string>
     <string name="wake_downloading" formatted="true">Загружаю модель голоса: %1$d%%</string>
     <string name="wake_download_failed">Не удалось загрузить модель. Проверь интернет и попробуй ещё.</string>
     <string name="assistant_default">София как помощник телефона</string>
@@ -264,4 +264,9 @@
     <string name="calls_permission_on">Разрешено: «позвони маме», «напиши Олегу…»</string>
     <string name="calls_permission_off">Не разрешено: София не сможет звонить контактам</string>
     <string name="calls_permission_button">Разрешить звонки и контакты</string>
+    <string name="wake_tip">Чтобы звать Софию без кнопки, включи слово «София» или «Соня».</string>
+    <string name="wake_tip_on">Включить</string>
+    <string name="widget_desc">Кнопка на главном экране: сразу поговорить с Софией</string>
+    <string name="widget_talk">Поговорить</string>
+    <string name="shortcut_talk_long">Поговорить с Софией</string>
 </resources>

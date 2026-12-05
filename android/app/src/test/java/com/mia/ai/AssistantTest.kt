@@ -2,6 +2,7 @@ package com.mia.ai
 
 import com.mia.ai.assistant.WakeWordService
 import com.mia.ai.phone.ContactMatcher
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,6 +14,16 @@ class AssistantTest {
         assertTrue(WakeWordService.isWakeWord("""{"partial" : "софійко"}"""))
         assertFalse(WakeWordService.isWakeWord("""{"partial" : "сів на софу"}"""))
         assertFalse(WakeWordService.isWakeWord("""{"partial" : ""}"""))
+        assertTrue(WakeWordService.isWakeWord("""{"partial" : "соня"}"""))
+        assertTrue(WakeWordService.isWakeWord("""{"text" : "соню відкрий ютуб"}"""))
+        assertFalse(WakeWordService.isWakeWord("""{"partial" : "яке сонце"}"""))
+        assertFalse(WakeWordService.isWakeWord("""{"text" : "[unk]"}"""))
+    }
+
+    @Test fun wakeGrammarUsesOnlyKnownWords() {
+        assertEquals(null, WakeWordService.buildGrammar(null))
+        assertEquals(null, WakeWordService.buildGrammar(setOf("привіт")))
+        assertEquals("[\"софія\",\"соня\",\"[unk]\"]", WakeWordService.buildGrammar(setOf("софія", "соня", "кіт")))
     }
 
     @Test fun contactNamesWithUkrainianEndings() {

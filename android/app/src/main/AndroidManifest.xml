@@ -15,6 +15,8 @@
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- Wake word: asks once (when the user turns it on) to keep listening while the battery saver is on. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Android 13+: requested only when the user enables reminders / initiatives. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
@@ -68,7 +70,19 @@
                 <action android:name="android.intent.action.VOICE_COMMAND" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
+
+        <!-- Home screen widget "Talk to Sofia". -->
+        <receiver
+            android:name=".assistant.SofiaWidget"
+            android:exported="false"
+            android:label="@string/mia_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/sofia_widget_info" />
+        </receiver>
 
         <!-- "Digital assistant app": long-press Home opens Sofia. -->
         <service

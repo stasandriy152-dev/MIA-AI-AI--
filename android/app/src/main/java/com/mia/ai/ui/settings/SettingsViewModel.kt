@@ -98,6 +98,7 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
             _wakeDownload.value = null
             c.settings.update { it.copy(wakeWord = true) }
             com.mia.ai.assistant.WakeWordService.start(ctx)
+            com.mia.ai.assistant.WakeWordService.askBatteryExemption(ctx)
         }
     }
 

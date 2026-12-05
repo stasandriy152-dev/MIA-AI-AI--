@@ -126,6 +126,27 @@ class VoiceViewModel(private val c: AppContainer) : ViewModel() {
         live.start()
     }
 
+    /** Wake word model download from the voice screen tip: null = idle, 0..1 = downloading, -1 = failed. */
+    private val _wakeDownload = MutableStateFlow<Float?>(null)
+    val wakeDownload: StateFlow<Float?> = _wakeDownload.asStateFlow()
+
+    /** Turns on "Софіє" / "Соню" (downloads the offline model the first time). */
+    fun enableWakeWord() {
+        val ctx = c.appContext
+        if (_wakeDownload.value?.let { it >= 0f } == true) return
+        viewModelScope.launch {
+            if (!com.mia.ai.assistant.WakeModel.isReady(ctx)) {
+                _wakeDownload.value = 0f
+                val ok = runCatching { com.mia.ai.assistant.WakeModel.download(ctx, c.httpClient) { _wakeDownload.value = it } }.isSuccess
+                if (!ok) { _wakeDownload.value = -1f; return@launch }
+            }
+            _wakeDownload.value = null
+            c.settings.update { it.copy(wakeWord = true) }
+            com.mia.ai.assistant.WakeWordService.start(ctx)
+            com.mia.ai.assistant.WakeWordService.askBatteryExemption(ctx)
+        }
+    }
+
     fun endLive() = live.stop()
 
     fun toggleMute() = live.setMuted(!live.state.value.muted)
