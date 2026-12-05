@@ -105,7 +105,7 @@ class SofiaWallpaperService : WallpaperService() {
                 dynamicResolutionOptions = dynamicResolutionOptions.apply {
                     enabled = true; homogeneousScaling = true; minScale = 0.6f; quality = View.QualityLevel.MEDIUM
                 }
-                isShadowingEnabled = false
+                setShadowingEnabled(false)
             }
             cameraEntity = EntityManager.get().create()
             camera = engine.createCamera(cameraEntity).apply { setExposure(16f, 1f / 125f, 100f) }
