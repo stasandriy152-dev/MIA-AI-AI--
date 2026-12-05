@@ -128,6 +128,10 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
             }
             // One microphone: the wake word listener rests while the voice is recorded.
             com.mia.ai.assistant.WakeWordService.stop(ctx)
+            // Wait until the listener has really released the microphone.
+            var waited = 0
+            while (com.mia.ai.assistant.WakeWordService.running && waited < 3000) { kotlinx.coroutines.delay(100); waited += 100 }
+            kotlinx.coroutines.delay(300)
             _enroll.value = VoiceEnrollState.Recording(0)
             val e = com.mia.ai.assistant.VoiceEnroller(ctx,
                 onProgress = { n -> _enroll.value = VoiceEnrollState.Recording(n) },

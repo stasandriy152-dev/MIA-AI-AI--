@@ -272,10 +272,11 @@
     <string name="my_voice">Тільки мій голос</string>
     <string name="my_voice_hint">Запиши свій голос, і Софія відгукуватиметься на «Соню» тільки тобі. Голос лишається на телефоні.</string>
     <string name="my_voice_on">Увімкнено: Софія відгукується тільки на твій голос. Якщо часто не чує тебе, запиши голос ще раз.</string>
-    <string name="my_voice_say" formatted="true">Скажи «Соню» ще %1$d раз(и), звичайним голосом</string>
+    <string name="my_voice_say" formatted="true">Скажи «Соню, привіт!» ще %1$d раз(и), звичайним голосом, з паузою між разами</string>
     <string name="my_voice_failed">Не вдалося записати голос. Перевір інтернет і мікрофон і спробуй ще.</string>
     <string name="my_voice_record">Записати мій голос</string>
     <string name="my_voice_again">Записати ще раз</string>
     <string name="my_voice_forget">Вимкнути</string>
     <string name="wake_notification_asleep">Сплю. Скажи «Соню, прокинься», щоб розбудити</string>
+    <string name="wake_up_action">Розбудити</string>
 </resources>
