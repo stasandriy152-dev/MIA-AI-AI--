@@ -11,3 +11,11 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
+# Filament / gltfio / SceneView (JNI callbacks and reflection from native code)
+-keep class com.google.android.filament.** { *; }
+-keep class io.github.sceneview.** { *; }
+-keep class dev.romainguy.kotlin.math.** { *; }
+-dontwarn com.google.android.filament.**
+-dontwarn io.github.sceneview.**
+-dontwarn com.github.kittinunf.**
+-dontwarn com.google.ar.**

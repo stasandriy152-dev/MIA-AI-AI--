@@ -12,7 +12,7 @@ import com.mia.ai.data.settings.AppSettings
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
-/** Schedules Mia's voluntary initiatives (morning greeting, good night, check-ins). All optional. */
+/** Schedules Sofia's voluntary initiatives (morning greeting, good night, check-ins). All optional. */
 class InitiativeScheduler(context: Context) {
     private val wm = WorkManager.getInstance(context)
 

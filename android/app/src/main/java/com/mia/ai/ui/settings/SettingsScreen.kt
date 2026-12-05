@@ -448,7 +448,7 @@ private fun PrivacySection(vm: SettingsViewModel, onBack: () -> Unit) {
 private fun AboutSection() {
     val p = LocalMiaPalette.current
     SectionCard(stringResource(R.string.section_about)) {
-        Text("Mia AI ${BuildConfig.VERSION_NAME}", color = p.textPrimary)
+        Text(stringResource(R.string.app_name) + " ${BuildConfig.VERSION_NAME}", color = p.textPrimary)
         Text(stringResource(R.string.ai_disclosure), color = p.textSecondary, style = MaterialTheme.typography.bodyMedium)
     }
 }

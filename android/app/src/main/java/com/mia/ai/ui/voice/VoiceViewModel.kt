@@ -36,6 +36,9 @@ class VoiceViewModel(private val c: AppContainer) : ViewModel() {
     val mood: StateFlow<Mood> = c.brain.mood
     val speaking: StateFlow<Boolean> = c.tts.speaking
 
+    /** Mouth state from the real speech audio, read by the 3D avatar every frame. */
+    val lipSync: () -> com.mia.ai.voice.LipFrame = c.tts::lipFrame
+
     private val _ui = MutableStateFlow(VoiceUiState())
     val ui: StateFlow<VoiceUiState> = _ui.asStateFlow()
 
@@ -47,7 +50,7 @@ class VoiceViewModel(private val c: AppContainer) : ViewModel() {
     private var active = true
 
     init {
-        // When Mia finishes speaking, continue the conversation hands-free.
+        // When Sofia finishes speaking, continue the conversation hands-free.
         viewModelScope.launch {
             c.tts.speaking.drop(1).collect { isSpeaking ->
                 if (isSpeaking) _ui.update { it.copy(phase = VoicePhase.SPEAKING) }
@@ -75,7 +78,7 @@ class VoiceViewModel(private val c: AppContainer) : ViewModel() {
 
     fun stopListening() = speech.stop()
 
-    /** Interrupts Mia's speech (and stops the hands-free loop until the mic is tapped again). */
+    /** Interrupts Sofia's speech (and stops the hands-free loop until the mic is tapped again). */
     fun interrupt() {
         _ui.update { it.copy(phase = VoicePhase.IDLE) }
         c.tts.stop()

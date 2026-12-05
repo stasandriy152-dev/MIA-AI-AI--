@@ -6,6 +6,7 @@ import com.mia.ai.AppContainer
 import com.mia.ai.ai.Mood
 import com.mia.ai.data.settings.AppSettings
 import com.mia.ai.ui.common.ConnectionStatus
+import com.mia.ai.voice.LipFrame
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -18,11 +19,8 @@ class HomeViewModel(private val c: AppContainer) : ViewModel() {
     val speaking: StateFlow<Boolean> = c.tts.speaking
     val memoryCount: StateFlow<Int> = c.memory.observeCount().stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
-    fun refresh() { viewModelScope.launch { c.status.refresh() } }
+    /** Mouth state from the real speech audio, read by the 3D avatar every frame. */
+    val lipSync: () -> LipFrame = c.tts::lipFrame
 
-    /** Tapping the avatar makes her react (purely visual, no fake messages). */
-    fun poke() {
-        val next = listOf(Mood.HAPPY, Mood.FLIRTY, Mood.SURPRISED).random()
-        c.brain.setMood(next)
-    }
+    fun refresh() { viewModelScope.launch { c.status.refresh() } }
 }

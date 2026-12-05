@@ -44,12 +44,12 @@ class MiaBrain(
 ) {
     private val backgroundMutex = Mutex()
     private val _mood = MutableStateFlow(Mood.NEUTRAL)
-    /** Latest mood of Mia, shared by the home, chat and voice screens. */
+    /** Latest mood of Sofia, shared by the home, chat and voice screens. */
     val mood: StateFlow<Mood> = _mood.asStateFlow()
 
     fun setMood(m: Mood) { _mood.value = m }
 
-    /** Saves the user's message and streams Mia's reply. */
+    /** Saves the user's message and streams Sofia's reply. */
     fun send(conversationId: Long, text: String, source: String = Sources.CHAT): Flow<BrainEvent> = flow {
         chat.addMessage(conversationId, Roles.USER, text.trim(), source = source)
         emitAll(reply(conversationId, source))
@@ -157,10 +157,10 @@ class MiaBrain(
         if (!s.isConfigured) return null
         val conversationId = chat.activeConversationId()
         val task = when (kind) {
-            InitiativeKind.MORNING -> "It is morning. Write Mia's spontaneous good-morning message: greet the user warmly, maybe mention their plans for today if you know them from memory, and ask something about their day ahead."
-            InitiativeKind.NIGHT -> "It is late evening. Write Mia's good-night message: wish the user a good night, maybe ask briefly how the day went or mention something from today's conversation."
+            InitiativeKind.MORNING -> "It is morning. Write Sofia's spontaneous good-morning message: greet the user warmly, maybe mention their plans for today if you know them from memory, and ask something about their day ahead."
+            InitiativeKind.NIGHT -> "It is late evening. Write Sofia's good-night message: wish the user a good night, maybe ask briefly how the day went or mention something from today's conversation."
             InitiativeKind.CHECK_IN -> "The user hasn't written for a while. Write a short spontaneous message to check in: ask how their day is going or what they're up to, possibly referring to something you remember. Don't be clingy."
-            InitiativeKind.REMINDER -> "Remind the user about this (it was scheduled earlier): \"$reminderText\". Write it as Mia, short, caring and clear, so the reminder itself is unmistakable."
+            InitiativeKind.REMINDER -> "Remind the user about this (it was scheduled earlier): \"$reminderText\". Write it as Sofia, short, caring and clear, so the reminder itself is unmistakable."
         }
         val history = chat.lastMessages(conversationId, 10)
         val messages = buildList {

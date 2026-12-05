@@ -3,7 +3,7 @@ package com.mia.ai.ai
 import com.mia.ai.data.db.Roles
 import com.mia.ai.data.repo.ChatRepository
 
-/** Keeps short rolling summaries of dialogues so Mia remembers the gist of long/old chats. */
+/** Keeps short rolling summaries of dialogues so Sofia remembers the gist of long/old chats. */
 class Summarizer(private val llm: LlmClient, private val chat: ChatRepository) {
 
     /**
@@ -18,7 +18,7 @@ class Summarizer(private val llm: LlmClient, private val chat: ChatRepository) {
         if (toSummarize.isEmpty()) return false
 
         val dialogue = toSummarize.joinToString("\n") {
-            (if (it.role == Roles.USER) "User: " else "Mia: ") + it.content.take(1200)
+            (if (it.role == Roles.USER) "User: " else "Sofia: ") + it.content.take(1200)
         }
         val prompt = buildString {
             if (!conv.summary.isNullOrBlank()) appendLine("Previous summary: ${conv.summary}\n")
@@ -29,7 +29,7 @@ class Summarizer(private val llm: LlmClient, private val chat: ChatRepository) {
             listOf(
                 ChatMessageDto(
                     "system",
-                    "Summarize the conversation between the user and Mia (an AI companion) in $languageName in 2–5 short sentences. " +
+                    "Summarize the conversation between the user and Sofia (an AI companion) in $languageName in 2–5 short sentences. " +
                         "Merge with the previous summary if given. Keep concrete facts: topics, events in the user's life, plans, promises, emotions. " +
                         "Write in the third person (\"The user...\"). No preamble, output only the summary."
                 ),

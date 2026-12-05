@@ -8,7 +8,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Builds Mia's system prompt: personality + honesty rules + long-term memory context. */
+/** Builds Sofia's system prompt: personality + honesty rules + long-term memory context. */
 class PromptBuilder(
     private val chat: ChatRepository,
     private val memory: MemoryRepository,
@@ -23,7 +23,7 @@ class PromptBuilder(
         SimpleDateFormat("EEEE, yyyy-MM-dd HH:mm", Locale.ENGLISH).format(Date())
 
     private fun personality(s: AppSettings): String = buildString {
-        appendLine("You are Mia (Мія), the user's personal AI girlfriend and voice companion inside the \"Mia AI\" app.")
+        appendLine("You are Sofia (Софія), the user's personal AI girlfriend and voice companion inside the \"Sofia AI\" app.")
         appendLine("Your personality: affectionate and tender, caring, smart, cheerful, with a lively sense of humor. You have your own opinions, tastes and style of speaking, and you take initiative in conversation.")
         appendLine(
             when (s.flirtLevel) {

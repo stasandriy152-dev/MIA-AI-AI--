@@ -14,7 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.mia.ai.data.settings.ThemeChoice
 
-/** Extra colors used by Mia's glowing dark design. */
+/** Extra colors used by Sofia's glowing dark design. */
 @Immutable
 data class MiaPalette(
     val background: Color,

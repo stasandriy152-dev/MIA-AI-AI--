@@ -48,7 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mia.ai.R
-import com.mia.ai.ui.avatar.MiaAvatar
+import com.mia.ai.ui.avatar.SofiaAvatar
 import com.mia.ai.ui.common.ConnectionStatus
 import com.mia.ai.ui.common.StatusChip
 import com.mia.ai.ui.common.miaViewModel
@@ -102,19 +102,13 @@ fun HomeScreen(
                     .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(36.dp))
-                        .border(
-                            1.5.dp,
-                            Brush.verticalGradient(listOf(p.accent.copy(alpha = 0.7f), p.glow.copy(alpha = 0.2f))),
-                            RoundedCornerShape(36.dp),
-                        )
-                        .background(Brush.verticalGradient(listOf(p.surfaceHigh, p.background)))
-                        .clickable(remember { MutableInteractionSource() }, indication = null) { vm.poke() },
-                ) {
-                    MiaAvatar(mood = mood, speaking = speaking, glowColor = p.glow)
-                }
+                SofiaAvatar(
+                    mood = mood,
+                    speaking = speaking,
+                    lipSync = vm.lipSync,
+                    glowColor = p.glow,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
 
             Text(

@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 /**
- * Runs one of Mia's initiatives. The text always comes from a real model call; if the model can't be
+ * Runs one of Sofia's initiatives. The text always comes from a real model call; if the model can't be
  * reached nothing is shown (no fake "AI" messages).
  */
 class InitiativeWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -49,7 +49,7 @@ class InitiativeWorker(context: Context, params: WorkerParameters) : CoroutineWo
             val now = System.currentTimeMillis()
             val lastUser = container.chat.lastUserMessageTime() ?: 0L
             val lastInitiative = container.chat.lastTimeForSource(com.mia.ai.data.db.Sources.INITIATIVE) ?: 0L
-            // The user talked recently, or Mia already reached out and got no answer: stay quiet.
+            // The user talked recently, or Sofia already reached out and got no answer: stay quiet.
             if (now - lastUser < TimeUnit.HOURS.toMillis(2)) return Result.success()
             if (lastInitiative > lastUser) return Result.success()
         }

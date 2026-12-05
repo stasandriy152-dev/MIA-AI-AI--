@@ -58,7 +58,7 @@ enum class ErrorKind { NOT_CONFIGURED, NO_MODEL, AUTH, RATE_LIMIT, NETWORK, SERV
 class LlmException(val kind: ErrorKind, message: String, val code: Int = 0) : Exception(message)
 
 /**
- * Minimal OpenAI-compatible chat client. Works with the bundled Mia backend (recommended: the
+ * Minimal OpenAI-compatible chat client. Works with the bundled Sofia AI backend (recommended: the
  * provider key never touches the phone) or directly with any OpenAI-compatible server
  * (e.g. LM Studio / Ollama on your local network).
  */
@@ -155,7 +155,7 @@ class LlmClient(private val http: OkHttpClient, private val connection: suspend 
             .getOrDefault(emptyList())
     }
 
-    /** Downloads cloud TTS audio (mp3) from the Mia backend. */
+    /** Downloads cloud TTS audio (mp3) from the Sofia AI backend. */
     suspend fun speech(input: String, voice: String, speed: Float, instructions: String?): ByteArray {
         val c = conn()
         val payload = json.encodeToString(SpeechRequest.serializer(), SpeechRequest(input, voice, speed, instructions))

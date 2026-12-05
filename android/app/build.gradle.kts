@@ -17,6 +17,8 @@ android {
         versionCode = 1
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Filament native libraries: phones (arm64/armv7) and x86_64 emulators.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
     // Optional release signing from environment variables / gradle properties (never commit keys).
@@ -53,6 +55,8 @@ android {
     }
     androidResources {
         generateLocaleConfig = true
+        // Keep 3D models uncompressed so Filament can read them directly.
+        noCompress += listOf("glb", "gltf", "filamat", "ktx")
     }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -86,6 +90,7 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.sceneview)
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)

@@ -9,6 +9,9 @@
     <!-- Android 13+: requested only when the user enables reminders / initiatives. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- The 3D avatar (Filament) needs OpenGL ES 3.0, available on all Android 10+ phones. -->
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+
     <!-- Package visibility (Android 11+) for speech recognition and TTS engines. -->
     <queries>
         <intent>

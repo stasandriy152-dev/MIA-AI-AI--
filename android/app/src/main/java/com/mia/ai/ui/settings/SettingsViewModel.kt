@@ -39,7 +39,7 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
         viewModelScope.launch { c.settings.update(transform) }
     }
 
-    /** Updates notification-related settings and reschedules Mia's initiatives. */
+    /** Updates notification-related settings and reschedules Sofia's initiatives. */
     fun updateSchedule(transform: (AppSettings) -> AppSettings) {
         viewModelScope.launch {
             c.settings.update(transform)

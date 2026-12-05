@@ -20,9 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -64,7 +62,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mia.ai.R
 import com.mia.ai.ai.ErrorKind
-import com.mia.ai.ui.avatar.MiaAvatar
 import com.mia.ai.ui.common.ConnectionStatus
 import com.mia.ai.ui.common.EmptyState
 import com.mia.ai.ui.common.errorMessageRes
@@ -85,7 +82,6 @@ fun ChatScreen(
     val ui by vm.ui.collectAsStateWithLifecycle()
     val messages by vm.messages.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val mood by vm.mood.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
     val listen by vm.listen.collectAsStateWithLifecycle()
     val speakingId by vm.speakingMessageId.collectAsStateWithLifecycle()
@@ -134,10 +130,10 @@ fun ChatScreen(
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), tint = p.textPrimary) }
             Box(
-                Modifier.size(44.dp).clip(CircleShape).background(p.surfaceHigh).border(1.5.dp, p.accent, CircleShape),
-                contentAlignment = Alignment.TopCenter,
+                Modifier.size(44.dp).clip(CircleShape).background(p.accentBrush).border(1.5.dp, p.accent, CircleShape),
+                contentAlignment = Alignment.Center,
             ) {
-                MiaAvatar(Modifier.offset(y = 16.dp).requiredSize(84.dp, 105.dp), mood = mood, speaking = speakingId != null, showBackground = false)
+                Text(stringResource(R.string.mia_name).take(1), color = Color.White, style = MaterialTheme.typography.titleMedium)
             }
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                 Text(stringResource(R.string.mia_name), style = MaterialTheme.typography.titleMedium, color = p.textPrimary)

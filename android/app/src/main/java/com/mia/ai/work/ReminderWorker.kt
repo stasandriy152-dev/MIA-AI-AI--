@@ -6,7 +6,7 @@ import androidx.work.WorkerParameters
 import com.mia.ai.MiaApp
 import com.mia.ai.ai.InitiativeKind
 
-/** Fires a reminder. Mia phrases it with the real model if reachable; otherwise a plain reminder is shown. */
+/** Fires a reminder. Sofia phrases it with the real model if reachable; otherwise a plain reminder is shown. */
 class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val container = (applicationContext as MiaApp).container

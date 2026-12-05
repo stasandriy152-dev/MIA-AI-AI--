@@ -134,7 +134,7 @@ fun MessageBubble(
     }
 }
 
-/** Bubble shown while Mia's reply is streaming in. */
+/** Bubble shown while Sofia's reply is streaming in. */
 @Composable
 fun StreamingBubble(text: String) {
     val p = LocalMiaPalette.current
@@ -152,7 +152,7 @@ fun StreamingBubble(text: String) {
     }
 }
 
-/** Animated "Mia is typing" dots. */
+/** Animated "Sofia is typing" dots. */
 @Composable
 fun TypingIndicator() {
     val p = LocalMiaPalette.current

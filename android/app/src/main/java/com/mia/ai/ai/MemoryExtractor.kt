@@ -38,8 +38,8 @@ class MemoryExtractor(
 
     private fun instructions(language: String) = """
 You are the memory module of an AI companion app. Read the recent exchange and decide what is worth saving to long-term memory about the USER.
-Save only durable, genuinely useful information: the user's name, interests, hobbies, preferences and dislikes, important life facts (job, studies, city, pets, important people), goals and plans with dates, promises or agreements made between the user and Mia.
-Do NOT save: small talk, temporary moods, things Mia said about herself, generic statements, duplicates of existing memories, passwords, card numbers or other secrets.
+Save only durable, genuinely useful information: the user's name, interests, hobbies, preferences and dislikes, important life facts (job, studies, city, pets, important people), goals and plans with dates, promises or agreements made between the user and Sofia.
+Do NOT save: small talk, temporary moods, things Sofia said about herself, generic statements, duplicates of existing memories, passwords, card numbers or other secrets.
 If a new message contradicts or refines an existing memory, put it in "update" (with the memory id). If the user asks to forget something, put its id in "delete".
 Detect reminders ONLY when the user explicitly asks to be reminded or clearly agrees to a reminder with a time. Resolve relative times ("tomorrow at 9", "in 2 hours") using the current date/time; format "yyyy-MM-ddTHH:mm" (24h, local time).
 Write memory contents as short third-person facts in $language (e.g. "Loves black coffee without sugar").
@@ -55,7 +55,7 @@ Use empty arrays when there is nothing to save. Most exchanges contain nothing w
         if (recent.none { it.role == Roles.USER }) return Outcome(null, 0, 0)
         val existing = memory.all()
         val existingText = if (existing.isEmpty()) "(none)" else existing.joinToString("\n") { "${it.id}: [${it.category}] ${it.content}" }
-        val dialogue = recent.joinToString("\n") { (if (it.role == Roles.USER) "User: " else "Mia: ") + it.content.take(1500) }
+        val dialogue = recent.joinToString("\n") { (if (it.role == Roles.USER) "User: " else "Sofia: ") + it.content.take(1500) }
         val prompt = """
 Current date/time: $now
 Known user name: ${settings.userName.ifBlank { "unknown" }}
