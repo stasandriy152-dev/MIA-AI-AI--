@@ -251,7 +251,7 @@ S = {
 'wake_notification': ('Скажи «Софіє», і я відповім', 'Say "Sofia" and I\'ll answer', 'Скажи «София», и я отвечу'),
 'wake_turn_off': ('Вимкнути', 'Turn off', 'Выключить'),
 'wake_word': ('Відповідати на «Софіє»', 'Answer to "Sofia"', 'Отвечать на «София»'),
-'wake_word_hint': ("Скажи «Софіє» будь-коли, і вона відповість, навіть коли телефон у кишені. Слухає без інтернету, нікуди не надсилає звук, поки не почує ім'я. Перший раз завантажить мовну модель (~75 МБ). Трохи витрачає батарею. Після перезавантаження телефона відкрий Софію один раз.", 'Say "Sofia" any time and she answers. Listens offline; no audio is sent anywhere until she hears her name. Downloads a speech model (~75 MB) the first time. Uses some battery. After a phone restart, open Sofia once.', 'Скажи «София» в любой момент, и она ответит. Слушает без интернета, никуда не отправляет звук, пока не услышит имя. В первый раз скачает модель (~75 МБ). Немного тратит батарею. После перезагрузки телефона открой Софию один раз.'),
+'wake_word_hint': ("Скажи «Софіє» або «Соню» будь-коли, і вона відповість, навіть коли телефон у кишені. Слухає без інтернету, нікуди не надсилає звук, поки не почує ім'я. Перший раз завантажить мовну модель (~75 МБ). Трохи витрачає батарею. Після перезавантаження телефона відкрий Софію один раз.", 'Say "Sofia" or "Sonya" any time and she answers. Listens offline; no audio is sent anywhere until she hears her name. Downloads a speech model (~75 MB) the first time. Uses some battery. After a phone restart, open Sofia once.', 'Скажи «София» или «Соня» в любой момент, и она ответит. Слушает без интернета, никуда не отправляет звук, пока не услышит имя. В первый раз скачает модель (~75 МБ). Немного тратит батарею. После перезагрузки телефона открой Софию один раз.'),
 'wake_downloading': ('Завантажую модель голосу: %1$d%%', 'Downloading the voice model: %1$d%%', 'Загружаю модель голоса: %1$d%%'),
 'wake_download_failed': ('Не вдалося завантажити модель. Перевір інтернет і спробуй ще.', "Couldn't download the model. Check the internet and try again.", 'Не удалось загрузить модель. Проверь интернет и попробуй ещё.'),
 'assistant_default': ('Софія як помічник телефону', "Sofia as the phone's assistant", 'София как помощник телефона'),
@@ -261,6 +261,20 @@ S = {
 'calls_permission_on': ('Дозволено: «подзвони мамі», «напиши Олегу…»', 'Allowed: "call mom", "text Oleg…"', 'Разрешено: «позвони маме», «напиши Олегу…»'),
 'calls_permission_off': ('Не дозволено: Софія не зможе дзвонити контактам', "Not allowed: Sofia can't call your contacts", 'Не разрешено: София не сможет звонить контактам'),
 'calls_permission_button': ('Дозволити дзвінки й контакти', 'Allow calls and contacts', 'Разрешить звонки и контакты'),
+'wake_tip': ('Щоб кликати Софію без кнопки, увімкни слово «Софіє» або «Соню».', 'To call Sofia without tapping, turn on the "Sofia" / "Sonya" wake word.', 'Чтобы звать Софию без кнопки, включи слово «София» или «Соня».'),
+'wake_tip_on': ('Увімкнути', 'Turn on', 'Включить'),
+'widget_desc': ('Кнопка на головному екрані: одразу поговорити з Софією', 'Home screen button to talk to Sofia right away', 'Кнопка на главном экране: сразу поговорить с Софией'),
+'widget_talk': ('Поговорити', 'Talk', 'Поговорить'),
+'shortcut_talk_long': ('Поговорити з Софією', 'Talk to Sofia', 'Поговорить с Софией'),
+
+'my_voice': ('Тільки мій голос', 'Only my voice', 'Только мой голос'),
+'my_voice_hint': ('Запиши свій голос, і Софія відгукуватиметься на «Соню» тільки тобі. Голос лишається на телефоні.', 'Record your voice and Sofia answers "Sonya" only to you. The voice stays on the phone.', 'Запиши свой голос, и София будет отзываться на «Соня» только тебе. Голос остаётся на телефоне.'),
+'my_voice_on': ('Увімкнено: Софія відгукується тільки на твій голос. Якщо часто не чує тебе, запиши голос ще раз.', "On: Sofia answers only to your voice. If she often misses you, record your voice again.", 'Включено: София отзывается только на твой голос. Если часто не слышит тебя, запиши голос ещё раз.'),
+'my_voice_say': ('Скажи «Соню» ще %1$d раз(и), звичайним голосом', 'Say "Sonya" %1$d more time(s) in your normal voice', 'Скажи «Соня» ещё %1$d раз(а) обычным голосом'),
+'my_voice_failed': ('Не вдалося записати голос. Перевір інтернет і мікрофон і спробуй ще.', "Couldn't record the voice. Check the internet and microphone and try again.", 'Не удалось записать голос. Проверь интернет и микрофон и попробуй ещё.'),
+'my_voice_record': ('Записати мій голос', 'Record my voice', 'Записать мой голос'),
+'my_voice_again': ('Записати ще раз', 'Record again', 'Записать ещё раз'),
+'my_voice_forget': ('Вимкнути', 'Turn off', 'Выключить'),
 }
 
 def esc(v):

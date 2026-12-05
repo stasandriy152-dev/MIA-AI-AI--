@@ -260,7 +260,7 @@
     <string name="wake_notification">Скажи «Софіє», і я відповім</string>
     <string name="wake_turn_off">Вимкнути</string>
     <string name="wake_word">Відповідати на «Софіє»</string>
-    <string name="wake_word_hint">Скажи «Софіє» будь-коли, і вона відповість, навіть коли телефон у кишені. Слухає без інтернету, нікуди не надсилає звук, поки не почує ім\'я. Перший раз завантажить мовну модель (~75 МБ). Трохи витрачає батарею. Після перезавантаження телефона відкрий Софію один раз.</string>
+    <string name="wake_word_hint">Скажи «Софіє» або «Соню» будь-коли, і вона відповість, навіть коли телефон у кишені. Слухає без інтернету, нікуди не надсилає звук, поки не почує ім\'я. Перший раз завантажить мовну модель (~75 МБ). Трохи витрачає батарею. Після перезавантаження телефона відкрий Софію один раз.</string>
     <string name="wake_downloading" formatted="true">Завантажую модель голосу: %1$d%%</string>
     <string name="wake_download_failed">Не вдалося завантажити модель. Перевір інтернет і спробуй ще.</string>
     <string name="assistant_default">Софія як помічник телефону</string>
@@ -270,4 +270,17 @@
     <string name="calls_permission_on">Дозволено: «подзвони мамі», «напиши Олегу…»</string>
     <string name="calls_permission_off">Не дозволено: Софія не зможе дзвонити контактам</string>
     <string name="calls_permission_button">Дозволити дзвінки й контакти</string>
+    <string name="wake_tip">Щоб кликати Софію без кнопки, увімкни слово «Софіє» або «Соню».</string>
+    <string name="wake_tip_on">Увімкнути</string>
+    <string name="widget_desc">Кнопка на головному екрані: одразу поговорити з Софією</string>
+    <string name="widget_talk">Поговорити</string>
+    <string name="shortcut_talk_long">Поговорити з Софією</string>
+    <string name="my_voice">Тільки мій голос</string>
+    <string name="my_voice_hint">Запиши свій голос, і Софія відгукуватиметься на «Соню» тільки тобі. Голос лишається на телефоні.</string>
+    <string name="my_voice_on">Увімкнено: Софія відгукується тільки на твій голос. Якщо часто не чує тебе, запиши голос ще раз.</string>
+    <string name="my_voice_say" formatted="true">Скажи «Соню» ще %1$d раз(и), звичайним голосом</string>
+    <string name="my_voice_failed">Не вдалося записати голос. Перевір інтернет і мікрофон і спробуй ще.</string>
+    <string name="my_voice_record">Записати мій голос</string>
+    <string name="my_voice_again">Записати ще раз</string>
+    <string name="my_voice_forget">Вимкнути</string>
 </resources>

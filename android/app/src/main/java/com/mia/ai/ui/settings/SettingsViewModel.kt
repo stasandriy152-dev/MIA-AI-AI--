@@ -22,6 +22,13 @@ sealed interface TestResult {
     data class Failed(val error: LlmException) : TestResult
 }
 
+sealed interface VoiceEnrollState {
+    data class Idle(val saved: Boolean) : VoiceEnrollState
+    data class Downloading(val progress: Float) : VoiceEnrollState
+    data class Recording(val done: Int) : VoiceEnrollState
+    data object Failed : VoiceEnrollState
+}
+
 class SettingsViewModel(private val c: AppContainer) : ViewModel() {
     /** null until settings are loaded from disk (so text fields start with real values). */
     val settings: StateFlow<AppSettings?> = c.settings.settings.map<AppSettings, AppSettings?> { it }
@@ -98,7 +105,66 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
             _wakeDownload.value = null
             c.settings.update { it.copy(wakeWord = true) }
             com.mia.ai.assistant.WakeWordService.start(ctx)
+            com.mia.ai.assistant.WakeWordService.askBatteryExemption(ctx)
         }
+    }
+
+    /** "Only my voice": null = idle, 0..1 = downloading the speaker model, else [VoiceEnrollState]. */
+    private val _enroll = MutableStateFlow<VoiceEnrollState>(VoiceEnrollState.Idle(com.mia.ai.assistant.Voiceprint.exists(c.appContext)))
+    val enroll: StateFlow<VoiceEnrollState> = _enroll.asStateFlow()
+    private var enroller: com.mia.ai.assistant.VoiceEnroller? = null
+
+    /** Records the owner saying "Соню" a few times; afterwards the wake word answers only to their voice. */
+    fun recordMyVoice() {
+        val ctx = c.appContext
+        if (_enroll.value is VoiceEnrollState.Recording || _enroll.value is VoiceEnrollState.Downloading) return
+        viewModelScope.launch {
+            if (!com.mia.ai.assistant.Voiceprint.isSpkReady(ctx)) {
+                _enroll.value = VoiceEnrollState.Downloading(0f)
+                val ok = runCatching {
+                    com.mia.ai.assistant.Voiceprint.downloadSpk(ctx, c.httpClient) { _enroll.value = VoiceEnrollState.Downloading(it) }
+                }.isSuccess
+                if (!ok) { _enroll.value = VoiceEnrollState.Failed; return@launch }
+            }
+            // One microphone: the wake word listener rests while the voice is recorded.
+            com.mia.ai.assistant.WakeWordService.stop(ctx)
+            _enroll.value = VoiceEnrollState.Recording(0)
+            val e = com.mia.ai.assistant.VoiceEnroller(ctx,
+                onProgress = { n -> _enroll.value = VoiceEnrollState.Recording(n) },
+                onDone = { ok -> finishEnroll(if (ok) VoiceEnrollState.Idle(true) else VoiceEnrollState.Failed) },
+            )
+            enroller = e
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { e.start() }
+        }
+    }
+
+    fun cancelRecording() {
+        enroller?.cancel()
+        finishEnroll(VoiceEnrollState.Idle(com.mia.ai.assistant.Voiceprint.exists(c.appContext)))
+    }
+
+    fun forgetMyVoice() {
+        com.mia.ai.assistant.Voiceprint.clear(c.appContext)
+        finishEnroll(VoiceEnrollState.Idle(false))
+    }
+
+    private fun finishEnroll(state: VoiceEnrollState) {
+        enroller = null
+        _enroll.value = state
+        val ctx = c.appContext
+        viewModelScope.launch {
+            // Restart the listener so it picks up the new voiceprint.
+            com.mia.ai.assistant.WakeWordService.stop(ctx)
+            if (c.settings.current().wakeWord) {
+                kotlinx.coroutines.delay(300)
+                com.mia.ai.assistant.WakeWordService.start(ctx)
+            }
+        }
+    }
+
+    override fun onCleared() {
+        if (enroller != null) cancelRecording()
+        super.onCleared()
     }
 
     fun loadVoices(language: String) {

@@ -14,3 +14,4 @@ backend/.env
 # OS
 .DS_Store
 !android/app/sofia-debug.keystore
+__pycache__/

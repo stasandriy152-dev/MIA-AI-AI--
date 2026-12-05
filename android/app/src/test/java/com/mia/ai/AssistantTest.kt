@@ -1,7 +1,9 @@
 package com.mia.ai
 
+import com.mia.ai.assistant.Voiceprint
 import com.mia.ai.assistant.WakeWordService
 import com.mia.ai.phone.ContactMatcher
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,6 +15,36 @@ class AssistantTest {
         assertTrue(WakeWordService.isWakeWord("""{"partial" : "софійко"}"""))
         assertFalse(WakeWordService.isWakeWord("""{"partial" : "сів на софу"}"""))
         assertFalse(WakeWordService.isWakeWord("""{"partial" : ""}"""))
+        assertTrue(WakeWordService.isWakeWord("""{"partial" : "соня"}"""))
+        assertTrue(WakeWordService.isWakeWord("""{"text" : "соню відкрий ютуб"}"""))
+        assertFalse(WakeWordService.isWakeWord("""{"partial" : "яке сонце"}"""))
+        assertFalse(WakeWordService.isWakeWord("""{"text" : "[unk]"}"""))
+    }
+
+    @Test fun quickCommandsAfterTheName() {
+        assertEquals(WakeWordService.QuickCommand.HOME, WakeWordService.quickCommand("""{"partial" : "соню закрий"}"""))
+        assertEquals(WakeWordService.QuickCommand.HOME, WakeWordService.quickCommand("""{"text" : "софіє вийди"}"""))
+        assertEquals(WakeWordService.QuickCommand.BACK, WakeWordService.quickCommand("""{"text" : "соня назад"}"""))
+        assertEquals(null, WakeWordService.quickCommand("""{"partial" : "соню"}"""))
+        assertEquals(null, WakeWordService.quickCommand("""{"text" : "соню відкрий ютуб"}"""))
+    }
+
+    @Test fun wakeGrammarUsesOnlyKnownWords() {
+        assertEquals(null, WakeWordService.buildGrammar(null))
+        assertEquals(null, WakeWordService.buildGrammar(setOf("привіт")))
+        assertEquals("[\"софія\",\"соня\",\"[unk]\"]", WakeWordService.buildGrammar(setOf("софія", "соня", "кіт")))
+        assertEquals("[\"соню\",\"закрий\",\"назад\",\"[unk]\"]", WakeWordService.buildGrammar(setOf("соню", "закрий", "назад")))
+    }
+
+    @Test fun voiceprintMatchesOnlyASimilarVoice() {
+        val v = Voiceprint.parseSpk("""{"spk" : [ ${(1..32).joinToString(", ") { "0.$it" }} ], "spk_frames" : 40, "text" : "соню"}""")
+        assertEquals(32, v?.size)
+        assertEquals(null, Voiceprint.parseSpk("""{"text" : "соню"}"""))
+        val me = listOf(floatArrayOf(1f, 0.1f, 0f), floatArrayOf(0.9f, 0f, 0.1f), floatArrayOf(1f, 0f, 0f))
+        val print = Voiceprint.fromSamples(me)
+        assertTrue(Voiceprint.matches(print, floatArrayOf(0.95f, 0.05f, 0.05f)))
+        assertFalse(Voiceprint.matches(print, floatArrayOf(0f, 1f, 0f)))
+        assertTrue(print.threshold in 0.35f..0.65f)
     }
 
     @Test fun contactNamesWithUkrainianEndings() {

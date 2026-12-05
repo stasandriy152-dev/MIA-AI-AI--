@@ -29,6 +29,10 @@ data class ToolSpec(val name: String, val description: String, val params: List<
  * is in the background need the optional [SofiaAccessibilityService] that the user turns on themselves.
  */
 class PhoneActions(private val context: Context) {
+    /** When an action last put another app (or a phone call) on the screen, by SystemClock.elapsedRealtime. */
+    @Volatile var lastLaunchAt = 0L
+        private set
+
     private var cache: List<AppEntry> = emptyList()
     private var cacheAt = 0L
 
@@ -61,7 +65,7 @@ class PhoneActions(private val context: Context) {
                     else "Home screen is shown.")
                 TOOL_GO_BACK -> global(AccessibilityService.GLOBAL_ACTION_BACK, "Went back.")
                 TOOL_RECENTS -> global(AccessibilityService.GLOBAL_ACTION_RECENTS, "Recent apps are shown; the user can swipe an app away to close it.")
-                TOOL_CALL -> comms.call(args["contact"].orEmpty())
+                TOOL_CALL -> comms.call(args["contact"].orEmpty()).also { if (it.startsWith("Calling")) markLaunched() }
                 TOOL_SMS -> comms.sms(args["contact"].orEmpty(), args["text"].orEmpty()) { launch(it) }
                 TOOL_ALARM -> launch(alarmIntent(num(args["hour"]), num(args["minute"]) ?: 0, args["label"]),
                     "Alarm set for ${num(args["hour"])}:${(num(args["minute"]) ?: 0).toString().padStart(2, '0')}.")
@@ -101,14 +105,16 @@ class PhoneActions(private val context: Context) {
         val service = SofiaAccessibilityService.instance
         return try {
             when {
-                service != null -> { service.startActivity(intent); ok }
-                appInForeground() -> { context.startActivity(intent); "$ok $NEEDS_ACCESSIBILITY_LATER" }
+                service != null -> { service.startActivity(intent); markLaunched(); ok }
+                appInForeground() -> { context.startActivity(intent); markLaunched(); "$ok $NEEDS_ACCESSIBILITY_LATER" }
                 else -> "Can't do this while Sofia is in the background. $ASK_ACCESSIBILITY"
             }
         } catch (e: android.content.ActivityNotFoundException) {
             "No app on this phone can do that."
         }
     }
+
+    private fun markLaunched() { lastLaunchAt = android.os.SystemClock.elapsedRealtime() }
 
     private fun alarmIntent(hour: Int?, minute: Int, label: String?) =
         Intent(android.provider.AlarmClock.ACTION_SET_ALARM).apply {
@@ -126,8 +132,18 @@ class PhoneActions(private val context: Context) {
         }
 
     private fun global(action: Int, ok: String): String {
-        val service = SofiaAccessibilityService.instance ?: return "Not possible yet. $ASK_ACCESSIBILITY"
-        return if (service.performGlobalAction(action)) ok else "The phone refused this action."
+        val service = SofiaAccessibilityService.instance
+        if (service == null) {
+            // Without phone control the home screen can still be shown while Sofia herself is on screen.
+            if (action == AccessibilityService.GLOBAL_ACTION_HOME && appInForeground()) {
+                context.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return "$ok $NEEDS_ACCESSIBILITY_LATER"
+            }
+            return "Not possible yet. $ASK_ACCESSIBILITY"
+        }
+        // Some phones ignore the first request right after an app opened: try once more.
+        return if (service.performGlobalAction(action) || run { Thread.sleep(250); service.performGlobalAction(action) }) ok
+        else "The phone refused this action."
     }
 
     private fun appInForeground() =
