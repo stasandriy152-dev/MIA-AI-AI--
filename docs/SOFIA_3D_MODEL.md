@@ -109,6 +109,10 @@
   зменшує сідниці ззаду, `--hips-amount 0.08` звужує стегна з боків. Риг, ваги й анімації не змінюються.
 - Плечі: `tools/avatar/widen_shoulders.py --amount 0.015` подовжує ключиці (кістки Shoulder) на 1,5 см з кожного
   боку; вершини, inverse bind matrices і ключі translation у кліпах зсуваються разом, анімації коректні.
+- Гардероб: `tools/avatar/make_wardrobe.py sofia.glb android/app/src/main/assets/wardrobe` робить текстуру
+  на кожен колір плаття (wine, black, emerald, navy, rose, white). У застосунку: Налаштування → Вигляд →
+  «Гардероб Софії»; `SofiaWardrobe`/`OutfitApplier` міняють baseColorMap у застосунку й на шпалерах.
+  Після будь-якої зміни текстури моделі запустіть make_wardrobe.py знову.
 - Волосся: `tools/avatar/silk_hair.py` згладжує «бісерний» візерунок Meshy вздовж напрямку пасом
   (structure tensor), додає м'який блиск. Форму чолки так не змінити: це геометрія моделі (Blender/Meshy).
 

@@ -283,4 +283,12 @@
     <string name="my_voice_record">Записати мій голос</string>
     <string name="my_voice_again">Записати ще раз</string>
     <string name="my_voice_forget">Вимкнути</string>
+    <string name="wardrobe_title">Гардероб Софії</string>
+    <string name="wardrobe_hint">Колір плаття змінюється і в застосунку, і на живих шпалерах.</string>
+    <string name="outfit_wine">Бордове</string>
+    <string name="outfit_black">Чорне</string>
+    <string name="outfit_emerald">Смарагдове</string>
+    <string name="outfit_navy">Синє</string>
+    <string name="outfit_rose">Рожеве</string>
+    <string name="outfit_white">Біле</string>
 </resources>

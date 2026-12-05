@@ -283,4 +283,12 @@
     <string name="my_voice_record">Записать мой голос</string>
     <string name="my_voice_again">Записать ещё раз</string>
     <string name="my_voice_forget">Выключить</string>
+    <string name="wardrobe_title">Гардероб Софии</string>
+    <string name="wardrobe_hint">Цвет платья меняется и в приложении, и на живых обоях.</string>
+    <string name="outfit_wine">Бордовое</string>
+    <string name="outfit_black">Чёрное</string>
+    <string name="outfit_emerald">Изумрудное</string>
+    <string name="outfit_navy">Синее</string>
+    <string name="outfit_rose">Розовое</string>
+    <string name="outfit_white">Белое</string>
 </resources>

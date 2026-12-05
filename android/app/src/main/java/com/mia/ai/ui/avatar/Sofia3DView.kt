@@ -67,6 +67,8 @@ import io.github.sceneview.rememberNode
 import io.github.sceneview.rememberNodes
 import io.github.sceneview.rememberView
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Asset path of Sofia's 3D model (app/src/main/assets/models/sofia.glb). */
 const val SOFIA_MODEL_ASSET = "models/sofia.glb"
@@ -222,6 +224,23 @@ private fun SofiaScene(
             Log.e("SofiaAvatar", "model load failed", e)
             state = LoadState.Failed(e.message ?: e.javaClass.simpleName)
         }
+    }
+
+    // Wardrobe: the chosen dress colour (shared with the live wallpaper).
+    val outfitApplier = remember(engine) { OutfitApplier(engine) }
+    var outfit by remember { mutableStateOf(SofiaWardrobe.current(context)) }
+    DisposableEffect(context) {
+        val stop = SofiaWardrobe.observe(context) { outfit = it }
+        onDispose { stop() }
+    }
+    val outfitSwapped = remember { booleanArrayOf(false) }
+    LaunchedEffect(outfit, modelNode) {
+        val node = modelNode ?: return@LaunchedEffect
+        if (outfit == SofiaOutfit.WINE && !outfitSwapped[0]) return@LaunchedEffect // the GLB already wears it
+        val bmp = withContext(Dispatchers.IO) { SofiaWardrobe.decode(context, outfit) } ?: return@LaunchedEffect
+        runCatching { outfitApplier.apply(node.modelInstance, bmp); outfitSwapped[0] = true }
+            .onFailure { Log.w("SofiaAvatar", "outfit not applied: ${it.message}") }
+        bmp.recycle()
     }
 
     val currentMood by rememberUpdatedState(mood)

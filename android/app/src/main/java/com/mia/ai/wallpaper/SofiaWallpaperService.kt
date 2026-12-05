@@ -40,7 +40,10 @@ import com.mia.ai.ui.avatar.GestureRequest
 import com.mia.ai.ui.avatar.Mat4
 import com.mia.ai.ui.avatar.SOFIA_MODEL_ASSET
 import com.mia.ai.ui.avatar.SOFIA_STAGE_ASSET
+import com.mia.ai.ui.avatar.OutfitApplier
 import com.mia.ai.ui.avatar.SofiaClip
+import com.mia.ai.ui.avatar.SofiaOutfit
+import com.mia.ai.ui.avatar.SofiaWardrobe
 import com.mia.ai.voice.LipFrame
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -84,6 +87,9 @@ class SofiaWallpaperService : WallpaperService() {
         private var stageLoader: ResourceLoader? = null
         private var loading = false
         private var rig: AvatarRig? = null
+        private var outfitApplier: OutfitApplier? = null
+        private var outfitSwapped = false
+        private var stopOutfit: (() -> Unit)? = null
 
         private var width = 1
         private var height = 1
@@ -198,6 +204,8 @@ class SofiaWallpaperService : WallpaperService() {
             a.releaseSourceData()
             try {
                 rig = AvatarRig(engine, a.instance, greetOnStart = true)
+                applyOutfit(SofiaWardrobe.current(this@SofiaWallpaperService))
+                if (stopOutfit == null) stopOutfit = SofiaWardrobe.observe(this@SofiaWallpaperService) { applyOutfit(it) }
                 placeCamera()
             } catch (e: Throwable) {
                 Log.e(TAG, "wallpaper rig init failed", e)
@@ -295,8 +303,27 @@ class SofiaWallpaperService : WallpaperService() {
             }
         }
 
+        /** Same wardrobe as in the app: decode off the main thread, swap the texture on it. */
+        private fun applyOutfit(outfit: SofiaOutfit) {
+            if (outfit == SofiaOutfit.WINE && !outfitSwapped) return
+            thread(name = "sofia-wallpaper-outfit") {
+                val bmp = SofiaWardrobe.decode(this@SofiaWallpaperService, outfit) ?: return@thread
+                main.post {
+                    val a = asset
+                    if (!destroyed && a != null) {
+                        runCatching {
+                            (outfitApplier ?: OutfitApplier(engine).also { outfitApplier = it }).apply(a.instance, bmp)
+                            outfitSwapped = true
+                        }.onFailure { Log.w(TAG, "outfit not applied: ${it.message}") }
+                    }
+                    bmp.recycle()
+                }
+            }
+        }
+
         override fun onDestroy() {
             destroyed = true
+            stopOutfit?.invoke(); stopOutfit = null
             Choreographer.getInstance().removeFrameCallback(this)
             rig = null
             runCatching {
@@ -309,6 +336,7 @@ class SofiaWallpaperService : WallpaperService() {
                     assetLoader?.destroyAsset(st)
                 }
                 stageLoader?.destroy()
+                outfitApplier?.release()
                 resourceLoader?.apply { asyncCancelLoad(); destroy() }
                 assetLoader?.destroy()
                 materialProvider?.apply { destroyMaterials(); destroy() }
