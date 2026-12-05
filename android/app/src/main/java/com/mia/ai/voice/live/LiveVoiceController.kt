@@ -126,8 +126,14 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
     /** Sofia's voice loudness 0..1 for the voice wave. */
     fun voiceLevel(): Float = audio?.voiceLevel() ?: 0f
 
-    fun start() {
+    /** True when the call was started hands-free (wake word / assistant button): it ends by itself when idle. */
+    @Volatile private var autoEnd = false
+    private var lastActivityAt = 0L
+
+    fun start(autoEnd: Boolean = false) {
         if (job?.isActive == true) return
+        this.autoEnd = autoEnd
+        lastActivityAt = SystemClock.elapsedRealtime()
         resumeHandle = null
         greeted = false
         _state.update { LiveState(status = LiveStatus.CONNECTING, lines = it.lines.takeLast(MAX_LINES)) }
@@ -164,7 +170,7 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
         try {
             callAudio.start()
             // Keeps the call alive when the user switches to another app (shows a notification).
-            LiveCallService.start(c.appContext)
+            if (!com.mia.ai.assistant.WakeWordService.running) LiveCallService.start(c.appContext)
             while (true) {
                 sessionReadyAt = 0L
                 val result = try {
@@ -319,7 +325,17 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
                 dropReply = false
             }
             is LiveEvent.ResumeHandle -> resumeHandle = e.handle
-            is LiveEvent.ToolCall -> {
+            is LiveEvent.ToolCall -> if (e.name == com.mia.ai.phone.PhoneActions.TOOL_END_CALL) {
+                protocol?.toolResult(e.id, e.name, "The conversation ends after your goodbye.")?.forEach { socket?.send(it) }
+                scope.launch {
+                    delay(1500)
+                    var waited = 0
+                    while ((audio?.isPlaying == true) && waited < 10_000) { delay(200); waited += 200 }
+                    delay(400)
+                    stop()
+                }
+            } else {
+                lastActivityAt = SystemClock.elapsedRealtime()
                 val p = protocol
                 val ws = socket
                 Log.i(TAG, "tool call ${e.name}")
@@ -349,6 +365,8 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
         _speaking.value = playing
         val now = SystemClock.elapsedRealtime()
         val st = _state.value
+        if (playing || awaitingReply || now - lastUserTextAt < 1000) lastActivityAt = now
+        if (autoEnd && ready && now - lastActivityAt > AUTO_END_IDLE_MS) { stop(); return }
         if (!ready || st.status == LiveStatus.RECONNECTING) return
         val status = when {
             playing -> LiveStatus.SPEAKING
@@ -476,6 +494,7 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
         private const val MAX_LINES = 40
         private const val MAX_RECONNECTS = 3
         private const val CONNECT_TIMEOUT_MS = 15_000L
+        private const val AUTO_END_IDLE_MS = 40_000L
         private val MOUTH = arrayOf(Viseme.AA, Viseme.E, Viseme.O, Viseme.I, Viseme.AA, Viseme.U)
         private const val GREETING =
             "[App event, not the user's words: the voice call has just started. Greet the user briefly and warmly in your own words, " +

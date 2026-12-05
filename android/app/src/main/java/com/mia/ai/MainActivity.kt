@@ -54,10 +54,29 @@ class MainActivity : AppCompatActivity() {
         handleIntent(intent)
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Wake word "Софіє": (re)start the listener while the app is in the foreground, as Android requires.
+        val container = (application as MiaApp).container
+        lifecycleScope.launch {
+            val s = container.settings.current()
+            if (s.wakeWord && !com.mia.ai.assistant.WakeWordService.running && hasMic() &&
+                com.mia.ai.assistant.WakeModel.isReady(this@MainActivity)
+            ) com.mia.ai.assistant.WakeWordService.start(this@MainActivity)
+        }
+    }
+
+    private fun hasMic() = androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) ==
+        android.content.pm.PackageManager.PERMISSION_GRANTED
+
     private fun handleIntent(intent: Intent?) {
-        if (intent?.getBooleanExtra(EXTRA_OPEN_VOICE, false) == true) {
-            intent.removeExtra(EXTRA_OPEN_VOICE)
+        val assist = intent?.action == Intent.ACTION_ASSIST || intent?.action == Intent.ACTION_VOICE_COMMAND ||
+            intent?.getBooleanExtra(EXTRA_START_LIVE, false) == true
+        if (assist) {
+            intent?.removeExtra(EXTRA_START_LIVE)
+            intent?.action = Intent.ACTION_MAIN
             openVoiceRequest++
+            if (hasMic()) (application as MiaApp).container.live.start(autoEnd = true)
         }
         if (intent?.getBooleanExtra(NotificationHelper.EXTRA_OPEN_CHAT, false) == true) {
             intent.removeExtra(NotificationHelper.EXTRA_OPEN_CHAT)
@@ -66,7 +85,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
-        /** Opens the voice mode (used by the live wallpaper's double tap). */
-        const val EXTRA_OPEN_VOICE = "open_voice"
+        /** Open the voice screen and start a live conversation (assistant button). */
+        const val EXTRA_START_LIVE = "com.mia.ai.START_LIVE"
     }
 }

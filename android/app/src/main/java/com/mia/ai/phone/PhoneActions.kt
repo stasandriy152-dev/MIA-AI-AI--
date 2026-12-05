@@ -14,6 +14,12 @@ import java.text.Normalizer
 /** An app the user can launch from the home screen. */
 data class AppEntry(val label: String, val packageName: String)
 
+/** One argument of a voice tool. [type] is "string" or "integer". */
+data class ToolParam(val name: String, val type: String, val description: String, val required: Boolean = true)
+
+/** A phone action the voice model may call. */
+data class ToolSpec(val name: String, val description: String, val params: List<ToolParam> = emptyList())
+
 /**
  * What Sofia can do on the phone when asked by voice: open an app by its name, list apps, go to the home
  * screen, go back, show recent apps, and "close" the current app.
@@ -55,6 +61,18 @@ class PhoneActions(private val context: Context) {
                     else "Home screen is shown.")
                 TOOL_GO_BACK -> global(AccessibilityService.GLOBAL_ACTION_BACK, "Went back.")
                 TOOL_RECENTS -> global(AccessibilityService.GLOBAL_ACTION_RECENTS, "Recent apps are shown; the user can swipe an app away to close it.")
+                TOOL_CALL -> comms.call(args["contact"].orEmpty())
+                TOOL_SMS -> comms.sms(args["contact"].orEmpty(), args["text"].orEmpty()) { launch(it) }
+                TOOL_ALARM -> launch(alarmIntent(num(args["hour"]), num(args["minute"]) ?: 0, args["label"]),
+                    "Alarm set for ${num(args["hour"])}:${(num(args["minute"]) ?: 0).toString().padStart(2, '0')}.")
+                TOOL_TIMER -> launch(timerIntent(num(args["seconds"]), args["label"]),
+                    "Timer started for ${num(args["seconds"])} seconds.")
+                TOOL_SEARCH -> launch(
+                    Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/search?q=" + android.net.Uri.encode(args["query"].orEmpty()))),
+                    "Opened a web search for \"${args["query"]}\" on the screen.")
+                TOOL_NAVIGATE -> launch(
+                    Intent(Intent.ACTION_VIEW, android.net.Uri.parse("google.navigation:q=" + android.net.Uri.encode(args["destination"].orEmpty()))),
+                    "Started navigation to ${args["destination"]}.")
                 else -> "Unknown action $name."
             }
         }.getOrElse { "Failed: ${it.message}" }
@@ -70,13 +88,42 @@ class PhoneActions(private val context: Context) {
         val launch = context.packageManager.getLaunchIntentForPackage(match.packageName)
             ?: return "${match.label} can't be opened."
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        return launch(launch, "Opened ${match.label}.")
+    }
+
+    private val comms by lazy { PhoneComms(context) }
+
+    private fun num(v: String?): Int? = v?.trim()?.toDoubleOrNull()?.toInt()
+
+    /** Starts an activity: through phone control if on (works from the background), else only in the foreground. */
+    fun launch(intent: Intent, ok: String = "Done."): String {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val service = SofiaAccessibilityService.instance
-        return when {
-            service != null -> { service.startActivity(launch); "Opened ${match.label}." }
-            appInForeground() -> { context.startActivity(launch); "Opened ${match.label}. " + NEEDS_ACCESSIBILITY_LATER }
-            else -> "Can't open apps while Sofia is in the background. $ASK_ACCESSIBILITY"
+        return try {
+            when {
+                service != null -> { service.startActivity(intent); ok }
+                appInForeground() -> { context.startActivity(intent); "$ok $NEEDS_ACCESSIBILITY_LATER" }
+                else -> "Can't do this while Sofia is in the background. $ASK_ACCESSIBILITY"
+            }
+        } catch (e: android.content.ActivityNotFoundException) {
+            "No app on this phone can do that."
         }
     }
+
+    private fun alarmIntent(hour: Int?, minute: Int, label: String?) =
+        Intent(android.provider.AlarmClock.ACTION_SET_ALARM).apply {
+            if (hour != null) putExtra(android.provider.AlarmClock.EXTRA_HOUR, hour.coerceIn(0, 23))
+            putExtra(android.provider.AlarmClock.EXTRA_MINUTES, minute.coerceIn(0, 59))
+            if (!label.isNullOrBlank()) putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, label)
+            putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, hour != null)
+        }
+
+    private fun timerIntent(seconds: Int?, label: String?) =
+        Intent(android.provider.AlarmClock.ACTION_SET_TIMER).apply {
+            if (seconds != null) putExtra(android.provider.AlarmClock.EXTRA_LENGTH, seconds.coerceIn(1, 86_400))
+            if (!label.isNullOrBlank()) putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, label)
+            putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, seconds != null)
+        }
 
     private fun global(action: Int, ok: String): String {
         val service = SofiaAccessibilityService.instance ?: return "Not possible yet. $ASK_ACCESSIBILITY"
@@ -93,6 +140,14 @@ class PhoneActions(private val context: Context) {
         const val TOOL_GO_BACK = "go_back"
         const val TOOL_CLOSE_APP = "close_app"
         const val TOOL_RECENTS = "show_recent_apps"
+        const val TOOL_CALL = "call_contact"
+        const val TOOL_SMS = "write_sms"
+        const val TOOL_ALARM = "set_alarm"
+        const val TOOL_TIMER = "set_timer"
+        const val TOOL_SEARCH = "web_search"
+        const val TOOL_NAVIGATE = "navigate_to"
+        /** Handled by the call itself: ends the voice conversation. */
+        const val TOOL_END_CALL = "end_conversation"
 
         private const val ASK_ACCESSIBILITY =
             "Tell the user to turn on phone control: Sofia AI settings → Voice → Phone control → Turn on (Accessibility)."
@@ -105,14 +160,27 @@ class PhoneActions(private val context: Context) {
             runCatching { context.startActivity(i) }
         }
 
-        /** The tools as (name, description, has "name" argument). Shared by both voice protocols. */
+        private val NAME = ToolParam("name", "string", "App name")
+        private val CONTACT = ToolParam("contact", "string", "Contact name as the user said it (e.g. \"мама\", \"Олег\") or a phone number")
+
+        /** Phone actions offered to the voice model (both Gemini Live and OpenAI Realtime). */
         val TOOLS = listOf(
-            Triple(TOOL_OPEN_APP, "Open (launch) an app on the user's phone by its name. Pass the app name as it is likely shown on the phone, e.g. \"YouTube\", \"Telegram\", \"Камера\".", true),
-            Triple(TOOL_LIST_APPS, "List the names of the apps installed on the user's phone.", false),
-            Triple(TOOL_CLOSE_APP, "Close the app the user is in now (sends it to the background and shows the home screen).", false),
-            Triple(TOOL_GO_HOME, "Go to the phone's home screen.", false),
-            Triple(TOOL_GO_BACK, "Press the phone's Back button.", false),
-            Triple(TOOL_RECENTS, "Show the recent apps screen.", false),
+            ToolSpec(TOOL_OPEN_APP, "Open (launch) an app on the user's phone by its name. Pass the app name as it is likely shown on the phone, e.g. \"YouTube\", \"Telegram\", \"Камера\".", listOf(NAME)),
+            ToolSpec(TOOL_LIST_APPS, "List the names of the apps installed on the user's phone."),
+            ToolSpec(TOOL_CLOSE_APP, "Close the app the user is in now (sends it to the background and shows the home screen)."),
+            ToolSpec(TOOL_GO_HOME, "Go to the phone's home screen."),
+            ToolSpec(TOOL_GO_BACK, "Press the phone's Back button."),
+            ToolSpec(TOOL_RECENTS, "Show the recent apps screen."),
+            ToolSpec(TOOL_CALL, "Make a phone call to a contact from the user's address book (or a number). Only when the user clearly asks to call someone; if several contacts match, ask which one.", listOf(CONTACT)),
+            ToolSpec(TOOL_SMS, "Prepare an SMS to a contact: opens the messages app with the text filled in, the user taps Send.", listOf(CONTACT, ToolParam("text", "string", "Message text"))),
+            ToolSpec(TOOL_ALARM, "Set an alarm in the clock app.", listOf(
+                ToolParam("hour", "integer", "Hour 0-23"), ToolParam("minute", "integer", "Minute 0-59", required = false),
+                ToolParam("label", "string", "Optional label", required = false))),
+            ToolSpec(TOOL_TIMER, "Start a countdown timer.", listOf(
+                ToolParam("seconds", "integer", "Length in seconds"), ToolParam("label", "string", "Optional label", required = false))),
+            ToolSpec(TOOL_SEARCH, "Open a Google search on the phone's screen (for things the user wants to see, like news, weather, prices).", listOf(ToolParam("query", "string", "Search query"))),
+            ToolSpec(TOOL_NAVIGATE, "Start navigation in the maps app to a place or address.", listOf(ToolParam("destination", "string", "Place or address"))),
+            ToolSpec(TOOL_END_CALL, "End this voice conversation when the user says goodbye or asks you to stop listening (say a short goodbye first)."),
         )
     }
 }

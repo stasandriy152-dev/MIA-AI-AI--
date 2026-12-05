@@ -45,6 +45,7 @@ class SettingsRepository(private val context: Context, private val secureStore: 
         val voiceEngine = stringPreferencesKey("voice_engine")
         val liveVoice = stringPreferencesKey("live_voice")
         val liveProvider = stringPreferencesKey("live_provider")
+        val wakeWord = booleanPreferencesKey("wake_word")
         val geminiVoice = stringPreferencesKey("gemini_voice")
         val liveEconomy = booleanPreferencesKey("live_economy")
         val autoMemory = booleanPreferencesKey("auto_memory")
@@ -89,6 +90,7 @@ class SettingsRepository(private val context: Context, private val secureStore: 
             voiceEngine = enumOr(p[K.voiceEngine], d.voiceEngine),
             liveVoice = p[K.liveVoice] ?: d.liveVoice,
             liveProvider = enumOr(p[K.liveProvider], d.liveProvider),
+            wakeWord = p[K.wakeWord] ?: d.wakeWord,
             geminiVoice = p[K.geminiVoice] ?: d.geminiVoice,
             liveEconomy = p[K.liveEconomy] ?: d.liveEconomy,
             autoMemory = p[K.autoMemory] ?: d.autoMemory,
@@ -144,6 +146,7 @@ class SettingsRepository(private val context: Context, private val secureStore: 
         p[K.voiceEngine] = s.voiceEngine.name
         p[K.liveVoice] = s.liveVoice
         p[K.liveProvider] = s.liveProvider.name
+        p[K.wakeWord] = s.wakeWord
         p[K.geminiVoice] = s.geminiVoice
         p[K.liveEconomy] = s.liveEconomy
         p[K.autoMemory] = s.autoMemory

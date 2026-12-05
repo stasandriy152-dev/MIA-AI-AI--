@@ -256,4 +256,18 @@
     <string name="wallpaper_button">Встановити Софію на шпалери</string>
     <string name="wallpaper_hint">Живі шпалери: торкнись порожнього місця на екрані, і Софія помахає, торкнись двічі, щоб поговорити. Коли шпалер не видно, вони не працюють і не витрачають батарею.</string>
     <string name="wallpaper_unavailable">На цьому телефоні не можна відкрити вибір живих шпалер</string>
+    <string name="wake_channel">Слово «Софіє»</string>
+    <string name="wake_notification">Скажи «Софіє», і я відповім</string>
+    <string name="wake_turn_off">Вимкнути</string>
+    <string name="wake_word">Відповідати на «Софіє»</string>
+    <string name="wake_word_hint">Скажи «Софіє» будь-коли, і вона відповість, навіть коли телефон у кишені. Слухає без інтернету, нікуди не надсилає звук, поки не почує ім\'я. Перший раз завантажить мовну модель (~75 МБ). Трохи витрачає батарею. Після перезавантаження телефона відкрий Софію один раз.</string>
+    <string name="wake_downloading" formatted="true">Завантажую модель голосу: %1$d%%</string>
+    <string name="wake_download_failed">Не вдалося завантажити модель. Перевір інтернет і спробуй ще.</string>
+    <string name="assistant_default">Софія як помічник телефону</string>
+    <string name="assistant_default_hint">Обери «Sofia AI» як «Цифровий помічник». Тоді довге натискання кнопки «Додому» (або бічної кнопки) одразу кличе Софію.</string>
+    <string name="assistant_default_button">Вибрати помічника</string>
+    <string name="calls_permission">Дзвінки та контакти</string>
+    <string name="calls_permission_on">Дозволено: «подзвони мамі», «напиши Олегу…»</string>
+    <string name="calls_permission_off">Не дозволено: Софія не зможе дзвонити контактам</string>
+    <string name="calls_permission_button">Дозволити дзвінки й контакти</string>
 </resources>

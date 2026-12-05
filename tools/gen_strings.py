@@ -247,6 +247,20 @@ S = {
 'phone_control_hint': ('Скажи «відкрий ютуб», «закрий це», «на головний екран». Знайди «Sofia AI» у списку й увімкни. Якщо перемикач сірий: Налаштування телефону → Додатки → Sofia AI → ⋮ → «Дозволити обмежені налаштування». Софія не читає твій екран.', 'Say "open YouTube", "close this", "go home". Find "Sofia AI" in the list and turn it on. If the switch is grey: phone Settings → Apps → Sofia AI → ⋮ → "Allow restricted settings". Sofia doesn\'t read your screen.', 'Скажи «открой ютуб», «закрой это», «на главный экран». Найди «Sofia AI» в списке и включи. Если переключатель серый: Настройки телефона → Приложения → Sofia AI → ⋮ → «Разрешить ограниченные настройки». София не читает твой экран.'),
 'phone_control_service_label': ('Sofia AI — керування голосом', 'Sofia AI — voice control', 'Sofia AI — управление голосом'),
 'phone_control_service_desc': ('Дозволяє Софії за твоїм голосовим проханням відкривати додатки, повертатися на головний екран, натискати «Назад» і показувати недавні додатки. Софія не читає вміст екрана й не збирає дані.', 'Lets Sofia open apps, go to the home screen, press Back and show recent apps when you ask by voice. Sofia does not read the screen or collect data.', 'Позволяет Софии по твоей голосовой просьбе открывать приложения, возвращаться на главный экран, нажимать «Назад» и показывать недавние приложения. София не читает экран и не собирает данные.'),
+'wake_channel': ('Слово «Софіє»', 'Wake word "Sofia"', 'Слово «София»'),
+'wake_notification': ('Скажи «Софіє», і я відповім', 'Say "Sofia" and I\'ll answer', 'Скажи «София», и я отвечу'),
+'wake_turn_off': ('Вимкнути', 'Turn off', 'Выключить'),
+'wake_word': ('Відповідати на «Софіє»', 'Answer to "Sofia"', 'Отвечать на «София»'),
+'wake_word_hint': ("Скажи «Софіє» будь-коли, і вона відповість, навіть коли телефон у кишені. Слухає без інтернету, нікуди не надсилає звук, поки не почує ім'я. Перший раз завантажить мовну модель (~75 МБ). Трохи витрачає батарею. Після перезавантаження телефона відкрий Софію один раз.", 'Say "Sofia" any time and she answers. Listens offline; no audio is sent anywhere until she hears her name. Downloads a speech model (~75 MB) the first time. Uses some battery. After a phone restart, open Sofia once.', 'Скажи «София» в любой момент, и она ответит. Слушает без интернета, никуда не отправляет звук, пока не услышит имя. В первый раз скачает модель (~75 МБ). Немного тратит батарею. После перезагрузки телефона открой Софию один раз.'),
+'wake_downloading': ('Завантажую модель голосу: %1$d%%', 'Downloading the voice model: %1$d%%', 'Загружаю модель голоса: %1$d%%'),
+'wake_download_failed': ('Не вдалося завантажити модель. Перевір інтернет і спробуй ще.', "Couldn't download the model. Check the internet and try again.", 'Не удалось загрузить модель. Проверь интернет и попробуй ещё.'),
+'assistant_default': ('Софія як помічник телефону', "Sofia as the phone's assistant", 'София как помощник телефона'),
+'assistant_default_hint': ('Обери «Sofia AI» як «Цифровий помічник». Тоді довге натискання кнопки «Додому» (або бічної кнопки) одразу кличе Софію.', 'Pick "Sofia AI" as the digital assistant app. Then a long press on Home (or the side key) calls Sofia.', 'Выбери «Sofia AI» как «Цифровой помощник». Тогда долгое нажатие «Домой» (или боковой кнопки) сразу зовёт Софию.'),
+'assistant_default_button': ('Вибрати помічника', 'Choose assistant', 'Выбрать помощника'),
+'calls_permission': ('Дзвінки та контакти', 'Calls and contacts', 'Звонки и контакты'),
+'calls_permission_on': ('Дозволено: «подзвони мамі», «напиши Олегу…»', 'Allowed: "call mom", "text Oleg…"', 'Разрешено: «позвони маме», «напиши Олегу…»'),
+'calls_permission_off': ('Не дозволено: Софія не зможе дзвонити контактам', "Not allowed: Sofia can't call your contacts", 'Не разрешено: София не сможет звонить контактам'),
+'calls_permission_button': ('Дозволити дзвінки й контакти', 'Allow calls and contacts', 'Разрешить звонки и контакты'),
 }
 
 def esc(v):

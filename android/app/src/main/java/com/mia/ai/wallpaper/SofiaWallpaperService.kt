@@ -246,7 +246,7 @@ class SofiaWallpaperService : WallpaperService() {
             runCatching {
                 startActivity(
                     Intent(this@SofiaWallpaperService, MainActivity::class.java)
-                        .putExtra(MainActivity.EXTRA_OPEN_VOICE, true)
+                        .putExtra(MainActivity.EXTRA_START_LIVE, true)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 )
             }.onFailure { Log.w(TAG, "could not open voice mode: ${it.message}") }

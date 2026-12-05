@@ -336,6 +336,7 @@ private fun VoiceSection(vm: SettingsViewModel, s: AppSettings) {
                 SwitchRow(stringResource(R.string.live_economy), s.liveEconomy, stringResource(R.string.live_economy_hint)) { v -> vm.update { it.copy(liveEconomy = v) } }
             }
             PhoneControlRow()
+            AssistantRows(vm, s)
         }
         SwitchRow(stringResource(R.string.auto_speak), s.autoSpeak, stringResource(R.string.auto_speak_hint)) { v -> vm.update { it.copy(autoSpeak = v) } }
         SwitchRow(stringResource(R.string.voice_auto_send), s.voiceAutoSend) { v -> vm.update { it.copy(voiceAutoSend = v) } }
@@ -524,5 +525,55 @@ private fun PhoneControlRow() {
             }
         }
         Text(stringResource(R.string.phone_control_hint), color = p.textSecondary, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** Wake word "Софіє", default assistant, and permissions for calls. */
+@Composable
+private fun AssistantRows(vm: SettingsViewModel, s: AppSettings) {
+    val p = LocalMiaPalette.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val download by vm.wakeDownload.collectAsStateWithLifecycle()
+    fun granted(perm: String) = androidx.core.content.ContextCompat.checkSelfPermission(context, perm) ==
+        android.content.pm.PackageManager.PERMISSION_GRANTED
+    var callsAllowed by remember { mutableStateOf(granted(Manifest.permission.CALL_PHONE) && granted(Manifest.permission.READ_CONTACTS)) }
+    val callPerms = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        callsAllowed = res.values.all { it } || (granted(Manifest.permission.CALL_PHONE) && granted(Manifest.permission.READ_CONTACTS))
+    }
+    var pendingWake by remember { mutableStateOf(false) }
+    val micPerm = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok && pendingWake) vm.setWakeWord(true)
+        pendingWake = false
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SwitchRow(stringResource(R.string.wake_word), s.wakeWord, stringResource(R.string.wake_word_hint)) { on ->
+            if (on && !granted(Manifest.permission.RECORD_AUDIO)) { pendingWake = true; micPerm.launch(Manifest.permission.RECORD_AUDIO) }
+            else vm.setWakeWord(on)
+        }
+        download?.let { d ->
+            if (d < 0f) Text(stringResource(R.string.wake_download_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            else Text(stringResource(R.string.wake_downloading, (d * 100).toInt()), color = p.accentSoft, style = MaterialTheme.typography.bodySmall)
+        }
+
+        Text(stringResource(R.string.assistant_default), color = p.textPrimary)
+        Text(stringResource(R.string.assistant_default_hint), color = p.textSecondary, style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick = {
+            val intents = listOf(
+                android.content.Intent(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS),
+                android.content.Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
+            )
+            intents.firstOrNull { runCatching { context.startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess }
+        }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.assistant_default_button)) }
+
+        Text(stringResource(R.string.calls_permission), color = p.textPrimary)
+        Text(
+            stringResource(if (callsAllowed) R.string.calls_permission_on else R.string.calls_permission_off),
+            color = if (callsAllowed) p.online else p.textSecondary, style = MaterialTheme.typography.bodySmall,
+        )
+        if (!callsAllowed) OutlinedButton(
+            onClick = { callPerms.launch(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE)) },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(stringResource(R.string.calls_permission_button)) }
     }
 }

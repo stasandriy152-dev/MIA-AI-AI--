@@ -256,4 +256,18 @@
     <string name="wallpaper_button">Установить Софию на обои</string>
     <string name="wallpaper_hint">Живые обои: коснись пустого места, и София помашет, коснись дважды, чтобы поговорить. Когда обоев не видно, они не работают и не тратят батарею.</string>
     <string name="wallpaper_unavailable">На этом телефоне нельзя открыть выбор живых обоев</string>
+    <string name="wake_channel">Слово «София»</string>
+    <string name="wake_notification">Скажи «София», и я отвечу</string>
+    <string name="wake_turn_off">Выключить</string>
+    <string name="wake_word">Отвечать на «София»</string>
+    <string name="wake_word_hint">Скажи «София» в любой момент, и она ответит. Слушает без интернета, никуда не отправляет звук, пока не услышит имя. В первый раз скачает модель (~75 МБ). Немного тратит батарею. После перезагрузки телефона открой Софию один раз.</string>
+    <string name="wake_downloading" formatted="true">Загружаю модель голоса: %1$d%%</string>
+    <string name="wake_download_failed">Не удалось загрузить модель. Проверь интернет и попробуй ещё.</string>
+    <string name="assistant_default">София как помощник телефона</string>
+    <string name="assistant_default_hint">Выбери «Sofia AI» как «Цифровой помощник». Тогда долгое нажатие «Домой» (или боковой кнопки) сразу зовёт Софию.</string>
+    <string name="assistant_default_button">Выбрать помощника</string>
+    <string name="calls_permission">Звонки и контакты</string>
+    <string name="calls_permission_on">Разрешено: «позвони маме», «напиши Олегу…»</string>
+    <string name="calls_permission_off">Не разрешено: София не сможет звонить контактам</string>
+    <string name="calls_permission_button">Разрешить звонки и контакты</string>
 </resources>
