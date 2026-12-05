@@ -35,6 +35,17 @@ class AssistantTest {
         assertEquals(null, WakeWordService.quickCommand("""{"text" : "соню відкрий ютуб"}"""))
     }
 
+    @Test fun wakingUpFromSleep() {
+        assertTrue(WakeWordService.wakesUp("""{"text" : "соня прокинься"}"""))
+        assertTrue(WakeWordService.wakesUp("""{"text" : "соня прокинся"}"""))
+        assertTrue(WakeWordService.wakesUp("""{"text" : "соню соню"}"""))
+        assertTrue(WakeWordService.wakesUp("""{"text" : "соню слухай"}"""))
+        assertFalse(WakeWordService.wakesUp("""{"text" : "соню"}"""))
+        assertFalse(WakeWordService.wakesUp("""{"text" : "соню відкрий ютуб"}"""))
+        assertEquals(52, Voiceprint.spkFrames("""{"spk" : [0.1], "spk_frames" : 52, "text" : "соню"}"""))
+        assertEquals(0, Voiceprint.spkFrames("""{"text" : "соню"}"""))
+    }
+
     @Test fun wakeGrammarUsesOnlyKnownWords() {
         assertEquals(null, WakeWordService.buildGrammar(null))
         assertEquals(null, WakeWordService.buildGrammar(setOf("привіт")))

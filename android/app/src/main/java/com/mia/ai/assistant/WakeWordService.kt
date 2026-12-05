@@ -51,12 +51,13 @@ class WakeWordService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_WAKE) setAsleep(this, false)
         if (intent?.action == ACTION_STOP) {
             stopSelf()
             return START_NOT_STICKY
         }
         if (!startInForeground()) { stopSelf(); return START_NOT_STICKY }
-        if (intent?.action == ACTION_REFRESH) return START_STICKY
+        if ((intent?.action == ACTION_REFRESH || intent?.action == ACTION_WAKE) && model != null) return START_STICKY
         running = true
         if (model == null) scope.launch { loadAndListen() }
         if (watcher == null) watcher = scope.launch { watchCalls() }
@@ -81,6 +82,12 @@ class WakeWordService : Service() {
             .setOngoing(true)
             .setContentIntent(open)
             .addAction(0, getString(R.string.wake_turn_off), stop)
+            .apply {
+                if (isAsleep(this@WakeWordService)) addAction(0, getString(R.string.wake_up_action), PendingIntent.getService(
+                    this@WakeWordService, 5, Intent(this@WakeWordService, WakeWordService::class.java).setAction(ACTION_WAKE),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ))
+            }
             .build()
         return runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
@@ -166,7 +173,7 @@ class WakeWordService : Service() {
         val cmd = quickCommand(json)
         // Sleep mode: Sofia hears only "Соню, прокинься" (or "Соню, слухай").
         if (isAsleep(this)) {
-            if (cmd == QuickCommand.WAKE) { setAsleep(this, false); beep(android.media.ToneGenerator.TONE_PROP_BEEP2); lastTrigger = now }
+            if (wakesUp(json)) { setAsleep(this, false); beep(android.media.ToneGenerator.TONE_PROP_BEEP2); lastTrigger = now }
             return
         }
         if (cmd == QuickCommand.SLEEP) {
@@ -219,9 +226,9 @@ class WakeWordService : Service() {
     }
 
     override fun onDestroy() {
-        running = false
         cancelPending()
         pauseListening()
+        running = false
         runCatching { model?.close() }
         model = null
         runCatching { speaker?.close() }
@@ -250,8 +257,20 @@ class WakeWordService : Service() {
         private val BACK_WORDS = listOf("назад")
         /** "Соню, спи / не слухай / помовч" → sleep mode; "Соню, прокинься / слухай" → back. */
         private val SLEEP_WORDS = listOf("спи", "засинай", "поспи", "відпочинь", "помовч", "замовкни", "мовчи", "відпочивай")
-        private val WAKE_WORDS = listOf("прокинься", "прокидайся", "вставай", "слухай", "повернись")
+        private val WAKE_WORDS = listOf("прокинься", "прокидайся", "прокинся", "прокидайсь", "вставай", "слухай", "повернись")
+
+        /**
+         * In sleep mode: "Соню, прокинься" (any form of прокинутися), "Соню, слухай", or the name twice
+         * ("Соню, Соню") — the last one works even if the offline model doesn't know the other words.
+         */
+        fun wakesUp(voskJson: String): Boolean {
+            if (quickCommand(voskJson) == QuickCommand.WAKE) return true
+            val words = voskJson.substringAfter(':', "").lowercase().split(Regex("[^\\p{L}]+")).filter { it.isNotEmpty() }
+            if (words.any { it.startsWith("прокин") || it.startsWith("прокид") }) return true
+            return words.count { isWakeWord("{\"text\" : \"$it\"}") } >= 2
+        }
         private const val ACTION_REFRESH = "com.mia.ai.REFRESH_WAKE_WORD"
+        private const val ACTION_WAKE = "com.mia.ai.WAKE_UP"
         private const val PREFS = "wake_word"
 
         @Volatile private var asleepCache: Boolean? = null

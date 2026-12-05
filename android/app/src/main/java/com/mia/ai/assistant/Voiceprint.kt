@@ -63,6 +63,10 @@ object Voiceprint {
         return if (na == 0.0 || nb == 0.0) 0f else (dot / (sqrt(na) * sqrt(nb))).toFloat()
     }
 
+    /** How much speech the vector was made from (Vosk "spk_frames", 10 ms each); 0 if none. */
+    fun spkFrames(voskJson: String): Int =
+        Regex("\"spk_frames\"\\s*:\\s*(\\d+)").find(voskJson)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+
     /** The "spk" vector of a Vosk result like {"spk" : [ -0.1, 0.4, ... ], "spk_frames" : 52, "text" : "соню"}. */
     fun parseSpk(voskJson: String): FloatArray? {
         val m = Regex("\"spk\"\\s*:\\s*\\[([^\\]]*)]").find(voskJson) ?: return null
