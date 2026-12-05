@@ -136,6 +136,8 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
         if (job?.isActive == true) return
         this.autoEnd = autoEnd
         handingOff = false
+        // Calling Sofia with the button wakes her from sleep mode.
+        if (!autoEnd && com.mia.ai.assistant.WakeWordService.isAsleep(c.appContext)) com.mia.ai.assistant.WakeWordService.setAsleep(c.appContext, false)
         lastActivityAt = SystemClock.elapsedRealtime()
         resumeHandle = null
         greeted = false
@@ -331,6 +333,13 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
             is LiveEvent.ResumeHandle -> resumeHandle = e.handle
             is LiveEvent.ToolCall -> if (e.name == com.mia.ai.phone.PhoneActions.TOOL_END_CALL) {
                 protocol?.toolResult(e.id, e.name, "The conversation ends after your goodbye.")?.forEach { socket?.send(it) }
+                endAfterSpeech()
+            } else if (e.name == com.mia.ai.phone.PhoneActions.TOOL_SLEEP) {
+                // Stop hearing the user right away; only "Соню, прокинься" wakes her (needs the wake word on).
+                handingOff = true
+                audio?.micEnabled = false
+                com.mia.ai.assistant.WakeWordService.setAsleep(c.appContext, true)
+                protocol?.toolResult(e.id, e.name, "Sleep mode is on; the call ends after your short line.")?.forEach { socket?.send(it) }
                 endAfterSpeech()
             } else {
                 lastActivityAt = SystemClock.elapsedRealtime()

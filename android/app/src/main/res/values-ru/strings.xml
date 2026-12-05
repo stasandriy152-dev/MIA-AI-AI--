@@ -277,4 +277,5 @@
     <string name="my_voice_record">Записать мой голос</string>
     <string name="my_voice_again">Записать ещё раз</string>
     <string name="my_voice_forget">Выключить</string>
+    <string name="wake_notification_asleep">Сплю. Скажи «Соня, проснись», чтобы разбудить</string>
 </resources>
