@@ -197,6 +197,9 @@ class WakeWordService : Service() {
         super.onDestroy()
     }
 
+    /** What a quick command said after the name does. */
+    enum class QuickCommand { HOME, BACK }
+
     companion object {
         private const val TAG = "WakeWord"
         private const val CHANNEL = "sofia_wake_word"
@@ -208,8 +211,6 @@ class WakeWordService : Service() {
 
         /** Forms of her name that wake her: Софія / Софіє / Софійко, and the short Соня / Соню / Сонечко. */
         val WAKE_FORMS = listOf("софія", "софіє", "софію", "софійко", "софійка", "соня", "соню", "сонечко")
-
-        enum class QuickCommand { HOME, BACK }
 
         /** Words for "close the app / go home" and "back" said right after her name. */
         private val HOME_WORDS = listOf("закрий", "закрити", "вийди", "вийти", "додому", "згорни", "зверни", "виходь")
