@@ -45,6 +45,8 @@ class WakeWordService : Service() {
     private var watcher: Job? = null
     private var lastTrigger = 0L
     private var grammar: String? = null
+    private var speaker: org.vosk.SpeakerModel? = null
+    private var print: Voiceprint.Print? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -91,6 +93,11 @@ class WakeWordService : Service() {
             if (!WakeModel.isReady(this)) { Log.w(TAG, "model not downloaded"); stopSelf(); return }
             model = Model(WakeModel.dir(this).absolutePath)
             grammar = buildGrammar(WakeModel.vocabulary(this))
+            // "Only my voice": compare the voice of each wake word with the owner's voiceprint.
+            print = Voiceprint.load(this)
+            if (print != null) speaker = runCatching { org.vosk.SpeakerModel(Voiceprint.spkDir(this).absolutePath) }
+                .onFailure { Log.w(TAG, "speaker model: ${it.message}") }.getOrNull()
+            if (speaker == null) print = null
             Log.i(TAG, "listening with ${if (grammar != null) "grammar $grammar" else "free speech"}")
             listen()
         } catch (e: Throwable) {
@@ -108,6 +115,7 @@ class WakeWordService : Service() {
             // Listening only for Sofia's name (plus "[unk]" for everything else) is far more reliable than
             // free speech recognition with the tiny offline model; without a vocabulary list, free mode.
             val rec = grammar?.let { g -> runCatching { Recognizer(m, 16000f, g) }.getOrNull() } ?: Recognizer(m, 16000f)
+            speaker?.let { rec.setSpeakerModel(it) }
             speech = SpeechService(rec, 16000f).also { it.startListening(listener) }
         } catch (e: Throwable) {
             Log.w(TAG, "can't listen: ${e.message}")
@@ -146,6 +154,14 @@ class WakeWordService : Service() {
         if (json == null || !isWakeWord(json)) return
         val now = SystemClock.elapsedRealtime()
         if (now - lastTrigger < 4000) return
+        print?.let { p ->
+            // The voice is known only at the end of a phrase: wait for it, then check it is the owner.
+            if (!final) return
+            val v = Voiceprint.parseSpk(json)
+            val sim = v?.let { Voiceprint.cosine(p.vector, it) } ?: 0f
+            Log.i(TAG, "voice similarity %.2f (needs %.2f)".format(sim, p.threshold))
+            if (sim < p.threshold) return
+        }
         val cmd = quickCommand(json)
         if (cmd != null && runQuick(cmd)) {
             cancelPending()
@@ -193,6 +209,8 @@ class WakeWordService : Service() {
         pauseListening()
         runCatching { model?.close() }
         model = null
+        runCatching { speaker?.close() }
+        speaker = null
         scope.cancel()
         super.onDestroy()
     }

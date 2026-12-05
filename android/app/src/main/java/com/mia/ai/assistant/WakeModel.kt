@@ -23,13 +23,16 @@ object WakeModel {
     fun isReady(context: Context) = marker(context).exists()
 
     /** Downloads and unpacks the model; [onProgress] gets 0..1. */
-    suspend fun download(context: Context, http: OkHttpClient, onProgress: (Float) -> Unit) = withContext(Dispatchers.IO) {
-        val target = dir(context)
-        val tmp = File(context.cacheDir, "vosk-uk.zip")
-        http.newCall(Request.Builder().url(URL).build()).execute().use { resp ->
+    suspend fun download(context: Context, http: OkHttpClient, onProgress: (Float) -> Unit) =
+        fetch(context, http, URL, dir(context), marker(context), 75_000_000L, onProgress)
+
+    /** Downloads a zipped Vosk model into [target] (top folder stripped) and writes [done] when complete. */
+    internal suspend fun fetch(context: Context, http: OkHttpClient, url: String, target: File, done: File, size: Long, onProgress: (Float) -> Unit) = withContext(Dispatchers.IO) {
+        val tmp = File(context.cacheDir, target.name + ".zip")
+        http.newCall(Request.Builder().url(url).build()).execute().use { resp ->
             if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
             val body = resp.body ?: throw IllegalStateException("empty response")
-            val total = body.contentLength().takeIf { it > 0 } ?: 75_000_000L
+            val total = body.contentLength().takeIf { it > 0 } ?: size
             body.byteStream().use { input ->
                 tmp.outputStream().use { out ->
                     val buf = ByteArray(64 * 1024)
@@ -58,7 +61,7 @@ object WakeModel {
             }
         }
         tmp.delete()
-        marker(context).writeText("ok")
+        done.writeText("ok")
         onProgress(1f)
     }
 

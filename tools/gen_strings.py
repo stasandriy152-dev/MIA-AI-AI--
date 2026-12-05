@@ -267,6 +267,14 @@ S = {
 'widget_talk': ('Поговорити', 'Talk', 'Поговорить'),
 'shortcut_talk_long': ('Поговорити з Софією', 'Talk to Sofia', 'Поговорить с Софией'),
 
+'my_voice': ('Тільки мій голос', 'Only my voice', 'Только мой голос'),
+'my_voice_hint': ('Запиши свій голос, і Софія відгукуватиметься на «Соню» тільки тобі. Голос лишається на телефоні.', 'Record your voice and Sofia answers "Sonya" only to you. The voice stays on the phone.', 'Запиши свой голос, и София будет отзываться на «Соня» только тебе. Голос остаётся на телефоне.'),
+'my_voice_on': ('Увімкнено: Софія відгукується тільки на твій голос. Якщо часто не чує тебе, запиши голос ще раз.', "On: Sofia answers only to your voice. If she often misses you, record your voice again.", 'Включено: София отзывается только на твой голос. Если часто не слышит тебя, запиши голос ещё раз.'),
+'my_voice_say': ('Скажи «Соню» ще %1$d раз(и), звичайним голосом', 'Say "Sonya" %1$d more time(s) in your normal voice', 'Скажи «Соня» ещё %1$d раз(а) обычным голосом'),
+'my_voice_failed': ('Не вдалося записати голос. Перевір інтернет і мікрофон і спробуй ще.', "Couldn't record the voice. Check the internet and microphone and try again.", 'Не удалось записать голос. Проверь интернет и микрофон и попробуй ещё.'),
+'my_voice_record': ('Записати мій голос', 'Record my voice', 'Записать мой голос'),
+'my_voice_again': ('Записати ще раз', 'Record again', 'Записать ещё раз'),
+'my_voice_forget': ('Вимкнути', 'Turn off', 'Выключить'),
 }
 
 def esc(v):

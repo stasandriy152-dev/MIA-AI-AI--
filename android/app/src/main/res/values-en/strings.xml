@@ -269,4 +269,12 @@
     <string name="widget_desc">Home screen button to talk to Sofia right away</string>
     <string name="widget_talk">Talk</string>
     <string name="shortcut_talk_long">Talk to Sofia</string>
+    <string name="my_voice">Only my voice</string>
+    <string name="my_voice_hint">Record your voice and Sofia answers \"Sonya\" only to you. The voice stays on the phone.</string>
+    <string name="my_voice_on">On: Sofia answers only to your voice. If she often misses you, record your voice again.</string>
+    <string name="my_voice_say" formatted="true">Say \"Sonya\" %1$d more time(s) in your normal voice</string>
+    <string name="my_voice_failed">Couldn\'t record the voice. Check the internet and microphone and try again.</string>
+    <string name="my_voice_record">Record my voice</string>
+    <string name="my_voice_again">Record again</string>
+    <string name="my_voice_forget">Turn off</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.mia.ai
 
+import com.mia.ai.assistant.Voiceprint
 import com.mia.ai.assistant.WakeWordService
 import com.mia.ai.phone.ContactMatcher
 import org.junit.Assert.assertEquals
@@ -33,6 +34,17 @@ class AssistantTest {
         assertEquals(null, WakeWordService.buildGrammar(setOf("привіт")))
         assertEquals("[\"софія\",\"соня\",\"[unk]\"]", WakeWordService.buildGrammar(setOf("софія", "соня", "кіт")))
         assertEquals("[\"соню\",\"закрий\",\"назад\",\"[unk]\"]", WakeWordService.buildGrammar(setOf("соню", "закрий", "назад")))
+    }
+
+    @Test fun voiceprintMatchesOnlyASimilarVoice() {
+        val v = Voiceprint.parseSpk("""{"spk" : [ ${(1..32).joinToString(", ") { "0.$it" }} ], "spk_frames" : 40, "text" : "соню"}""")
+        assertEquals(32, v?.size)
+        assertEquals(null, Voiceprint.parseSpk("""{"text" : "соню"}"""))
+        val me = listOf(floatArrayOf(1f, 0.1f, 0f), floatArrayOf(0.9f, 0f, 0.1f), floatArrayOf(1f, 0f, 0f))
+        val print = Voiceprint.fromSamples(me)
+        assertTrue(Voiceprint.matches(print, floatArrayOf(0.95f, 0.05f, 0.05f)))
+        assertFalse(Voiceprint.matches(print, floatArrayOf(0f, 1f, 0f)))
+        assertTrue(print.threshold in 0.35f..0.65f)
     }
 
     @Test fun contactNamesWithUkrainianEndings() {
