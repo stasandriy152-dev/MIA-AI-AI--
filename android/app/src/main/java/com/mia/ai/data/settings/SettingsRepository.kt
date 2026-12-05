@@ -42,6 +42,11 @@ class SettingsRepository(private val context: Context, private val secureStore: 
         val rate = floatPreferencesKey("speech_rate")
         val pitch = floatPreferencesKey("speech_pitch")
         val voiceAutoSend = booleanPreferencesKey("voice_auto_send")
+        val voiceEngine = stringPreferencesKey("voice_engine")
+        val liveVoice = stringPreferencesKey("live_voice")
+        val liveProvider = stringPreferencesKey("live_provider")
+        val geminiVoice = stringPreferencesKey("gemini_voice")
+        val liveEconomy = booleanPreferencesKey("live_economy")
         val autoMemory = booleanPreferencesKey("auto_memory")
         val autoSummaries = booleanPreferencesKey("auto_summaries")
         val morning = booleanPreferencesKey("morning")
@@ -81,6 +86,11 @@ class SettingsRepository(private val context: Context, private val secureStore: 
             speechRate = p[K.rate] ?: d.speechRate,
             speechPitch = p[K.pitch] ?: d.speechPitch,
             voiceAutoSend = p[K.voiceAutoSend] ?: d.voiceAutoSend,
+            voiceEngine = enumOr(p[K.voiceEngine], d.voiceEngine),
+            liveVoice = p[K.liveVoice] ?: d.liveVoice,
+            liveProvider = enumOr(p[K.liveProvider], d.liveProvider),
+            geminiVoice = p[K.geminiVoice] ?: d.geminiVoice,
+            liveEconomy = p[K.liveEconomy] ?: d.liveEconomy,
             autoMemory = p[K.autoMemory] ?: d.autoMemory,
             autoSummaries = p[K.autoSummaries] ?: d.autoSummaries,
             morningEnabled = p[K.morning] ?: d.morningEnabled,
@@ -131,6 +141,11 @@ class SettingsRepository(private val context: Context, private val secureStore: 
         p[K.rate] = s.speechRate
         p[K.pitch] = s.speechPitch
         p[K.voiceAutoSend] = s.voiceAutoSend
+        p[K.voiceEngine] = s.voiceEngine.name
+        p[K.liveVoice] = s.liveVoice
+        p[K.liveProvider] = s.liveProvider.name
+        p[K.geminiVoice] = s.geminiVoice
+        p[K.liveEconomy] = s.liveEconomy
         p[K.autoMemory] = s.autoMemory
         p[K.autoSummaries] = s.autoSummaries
         p[K.morning] = s.morningEnabled

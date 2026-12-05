@@ -1,0 +1,185 @@
+package com.mia.ai.voice.live
+
+import com.mia.ai.ai.LiveTicket
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+import okhttp3.Request
+import java.net.URLEncoder
+
+/** What the voice service told us, in provider-neutral form. */
+sealed interface LiveEvent {
+    data object Ready : LiveEvent
+    class Audio(val pcm: ByteArray) : LiveEvent
+    data object UserSpeechStarted : LiveEvent
+    /** Text of the user's speech: a piece to append ([full] = false) or the whole final transcript. */
+    data class UserText(val text: String, val full: Boolean) : LiveEvent
+    /** A piece of the transcript of what Sofia is saying. */
+    data class SofiaText(val text: String) : LiveEvent
+    data object TurnComplete : LiveEvent
+    data object Interrupted : LiveEvent
+    data class ResumeHandle(val handle: String) : LiveEvent
+    data object GoAway : LiveEvent
+    data class Error(val message: String) : LiveEvent
+}
+
+/** Everything that differs between Gemini Live and OpenAI Realtime: URLs and JSON message shapes. */
+interface LiveProtocol {
+    /** Sample rate the service wants for the microphone. */
+    val micRate: Int
+    fun request(ticket: LiveTicket): Request
+    /** Messages to send right after the socket opens. */
+    fun openingMessages(): List<String>
+    fun audio(pcm: ByteArray): String
+    /** Asks Sofia to say hello when the call starts. */
+    fun greeting(text: String): List<String>
+    /** Messages that stop the reply in progress (the local audio is flushed separately). */
+    fun interrupt(): List<String>
+    fun parse(text: String): List<LiveEvent>
+}
+
+private val json = Json { ignoreUnknownKeys = true }
+private fun b64(pcm: ByteArray): String = java.util.Base64.getEncoder().encodeToString(pcm)
+private fun unb64(s: String): ByteArray = java.util.Base64.getMimeDecoder().decode(s)
+private fun JsonObject.str(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
+private fun JsonObject.obj(key: String) = this[key] as? JsonObject
+
+/**
+ * Gemini Live API (free tier in Google AI Studio) over its WebSocket "BidiGenerateContent" protocol.
+ * The app sends the full session setup: model, Sofia's voice, her personality prompt, transcriptions,
+ * context compression (long calls) and session resumption (seamless reconnects).
+ */
+class GeminiLiveProtocol(
+    private val model: String,
+    private val voice: String,
+    private val instructions: String,
+    private val resumeHandle: String?,
+) : LiveProtocol {
+    override val micRate = 16_000
+
+    override fun request(ticket: LiveTicket): Request =
+        Request.Builder()
+            .url(ticket.wsUrl + "?access_token=" + URLEncoder.encode(ticket.token, "UTF-8"))
+            .build()
+
+    override fun openingMessages(): List<String> = listOf(
+        buildJsonObject {
+            putJsonObject("setup") {
+                put("model", if (model.startsWith("models/")) model else "models/$model")
+                putJsonObject("generationConfig") {
+                    putJsonArray("responseModalities") { add(JsonPrimitive("AUDIO")) }
+                    putJsonObject("speechConfig") {
+                        putJsonObject("voiceConfig") {
+                            putJsonObject("prebuiltVoiceConfig") { put("voiceName", voice) }
+                        }
+                    }
+                }
+                putJsonObject("systemInstruction") {
+                    putJsonArray("parts") { add(buildJsonObject { put("text", instructions) }) }
+                }
+                putJsonObject("realtimeInputConfig") {
+                    putJsonObject("automaticActivityDetection") {
+                        put("prefixPaddingMs", 200)
+                        put("silenceDurationMs", 700)
+                    }
+                }
+                putJsonObject("inputAudioTranscription") {}
+                putJsonObject("outputAudioTranscription") {}
+                putJsonObject("contextWindowCompression") { putJsonObject("slidingWindow") {} }
+                putJsonObject("sessionResumption") { if (resumeHandle != null) put("handle", resumeHandle) }
+            }
+        }.toString()
+    )
+
+    override fun audio(pcm: ByteArray): String = buildJsonObject {
+        putJsonObject("realtimeInput") {
+            putJsonObject("audio") {
+                put("data", b64(pcm))
+                put("mimeType", "audio/pcm;rate=$micRate")
+            }
+        }
+    }.toString()
+
+    override fun greeting(text: String): List<String> = listOf(
+        buildJsonObject { putJsonObject("realtimeInput") { put("text", text) } }.toString()
+    )
+
+    // Gemini has no "cancel" message: the controller flushes the speaker and drops the rest of this reply.
+    override fun interrupt(): List<String> = emptyList()
+
+    override fun parse(text: String): List<LiveEvent> {
+        val msg = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return emptyList()
+        val out = mutableListOf<LiveEvent>()
+        if (msg.containsKey("setupComplete")) out += LiveEvent.Ready
+        msg.obj("serverContent")?.let { sc ->
+            sc.obj("inputTranscription")?.str("text")?.takeIf { it.isNotEmpty() }?.let { out += LiveEvent.UserText(it, full = false) }
+            sc.obj("modelTurn")?.let { turn ->
+                (turn["parts"] as? JsonArray)?.forEach { part ->
+                    part.jsonObject.obj("inlineData")?.str("data")?.let { out += LiveEvent.Audio(unb64(it)) }
+                }
+            }
+            sc.obj("outputTranscription")?.str("text")?.takeIf { it.isNotEmpty() }?.let { out += LiveEvent.SofiaText(it) }
+            if ((sc["interrupted"] as? JsonPrimitive)?.booleanOrNull == true) out += LiveEvent.Interrupted
+            if ((sc["turnComplete"] as? JsonPrimitive)?.booleanOrNull == true) out += LiveEvent.TurnComplete
+        }
+        msg.obj("sessionResumptionUpdate")?.let { u ->
+            val resumable = (u["resumable"] as? JsonPrimitive)?.booleanOrNull ?: true
+            val handle = u.str("newHandle")
+            if (resumable && !handle.isNullOrEmpty()) out += LiveEvent.ResumeHandle(handle)
+        }
+        if (msg.containsKey("goAway")) out += LiveEvent.GoAway
+        msg.obj("error")?.let { out += LiveEvent.Error(it.str("message") ?: "Gemini error") }
+        return out
+    }
+}
+
+/**
+ * OpenAI Realtime API over WebSocket (paid option). The session (voice, prompt, turn detection,
+ * transcription) is already configured by the backend when it minted the client secret.
+ */
+class OpenAiRealtimeProtocol : LiveProtocol {
+    override val micRate = 24_000
+
+    override fun request(ticket: LiveTicket): Request =
+        Request.Builder().url(ticket.wsUrl).header("Authorization", "Bearer ${ticket.token}").build()
+
+    override fun openingMessages(): List<String> = emptyList()
+
+    override fun audio(pcm: ByteArray): String = buildJsonObject {
+        put("type", "input_audio_buffer.append")
+        put("audio", b64(pcm))
+    }.toString()
+
+    override fun greeting(text: String): List<String> = listOf(
+        buildJsonObject {
+            put("type", "response.create")
+            putJsonObject("response") { put("instructions", text) }
+        }.toString()
+    )
+
+    override fun interrupt(): List<String> = listOf(buildJsonObject { put("type", "response.cancel") }.toString())
+
+    override fun parse(text: String): List<LiveEvent> {
+        val msg = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return emptyList()
+        return when (msg.str("type")) {
+            "session.created" -> listOf(LiveEvent.Ready)
+            "response.output_audio.delta" -> msg.str("delta")?.let { listOf(LiveEvent.Audio(unb64(it))) }.orEmpty()
+            // Server VAD heard the user: it cancels the reply itself, we silence what is still queued.
+            "input_audio_buffer.speech_started" -> listOf(LiveEvent.UserSpeechStarted, LiveEvent.Interrupted)
+            "conversation.item.input_audio_transcription.completed" ->
+                msg.str("transcript")?.trim()?.takeIf { it.isNotEmpty() }?.let { listOf(LiveEvent.UserText(it, full = true)) }.orEmpty()
+            "response.output_audio_transcript.delta" -> msg.str("delta")?.let { listOf(LiveEvent.SofiaText(it)) }.orEmpty()
+            "response.done" -> listOf(LiveEvent.TurnComplete)
+            "error" -> listOf(LiveEvent.Error(msg.obj("error")?.str("message") ?: "OpenAI error"))
+            else -> emptyList()
+        }
+    }
+}

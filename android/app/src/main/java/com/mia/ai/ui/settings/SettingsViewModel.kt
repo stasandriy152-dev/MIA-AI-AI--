@@ -33,7 +33,10 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
     private val _voices = MutableStateFlow<List<VoiceOption>>(emptyList())
     val voices: StateFlow<List<VoiceOption>> = _voices.asStateFlow()
 
-    val cloudVoices = listOf("nova", "shimmer", "coral", "sage", "ballad", "alloy", "fable", "verse", "ash", "echo", "onyx")
+    /** Female Gemini Live voices: warm/soft first. */
+    val geminiVoices = listOf("Sulafat", "Achernar", "Aoede", "Vindemiatrix", "Leda", "Despina", "Kore", "Zephyr", "Autonoe", "Laomedeia")
+
+    val cloudVoices = listOf("marin", "cedar", "nova", "shimmer", "coral", "sage", "ballad", "alloy", "fable", "verse", "ash", "echo", "onyx")
 
     fun update(transform: (AppSettings) -> AppSettings) {
         viewModelScope.launch { c.settings.update(transform) }

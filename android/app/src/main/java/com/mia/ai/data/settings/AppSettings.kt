@@ -2,6 +2,12 @@ package com.mia.ai.data.settings
 
 enum class ApiMode { BACKEND, DIRECT }
 enum class TtsEngine { ANDROID, CLOUD }
+
+/** Voice chat engine: LIVE = real-time voice model (Gemini Live / OpenAI Realtime), CLASSIC = Android SpeechRecognizer + TTS. */
+enum class VoiceEngine { LIVE, CLASSIC }
+
+/** Which live voice service to ask the backend for. AUTO = Gemini if the server has a Gemini key. */
+enum class LiveProvider { AUTO, GEMINI, OPENAI }
 enum class ThemeChoice { PURPLE_NIGHT, PINK_NEON, MIDNIGHT, AMOLED }
 
 data class AppSettings(
@@ -29,6 +35,12 @@ data class AppSettings(
     val speechRate: Float = 1.0f,
     val speechPitch: Float = 1.1f,
     val voiceAutoSend: Boolean = true,
+    // Live voice: Gemini Live (free) or OpenAI Realtime (paid), chosen by the backend's keys
+    val voiceEngine: VoiceEngine = VoiceEngine.LIVE,
+    val liveProvider: LiveProvider = LiveProvider.AUTO,
+    val geminiVoice: String = "Sulafat",
+    val liveVoice: String = "marin",
+    val liveEconomy: Boolean = false,
     // Memory
     val autoMemory: Boolean = true,
     val autoSummaries: Boolean = true,
