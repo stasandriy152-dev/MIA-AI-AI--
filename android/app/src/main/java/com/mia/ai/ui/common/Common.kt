@@ -52,6 +52,7 @@ fun errorMessageRes(e: LlmException): Int = when (e.kind) {
     ErrorKind.NOT_CONFIGURED -> R.string.err_not_configured
     ErrorKind.NO_MODEL -> R.string.err_no_model
     ErrorKind.AUTH -> R.string.err_auth
+    ErrorKind.NO_CREDIT -> R.string.err_no_credit
     ErrorKind.RATE_LIMIT -> R.string.err_rate_limit
     ErrorKind.NETWORK -> R.string.err_network
     ErrorKind.SERVER -> R.string.err_server

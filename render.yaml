@@ -1,5 +1,6 @@
 # Render Blueprint: одна кнопка, щоб розгорнути бекенд Sofia AI.
-# Render сам згенерує APP_ACCESS_TOKEN, а OPENAI_API_KEY попросить ввести під час створення.
+# Render сам згенерує APP_ACCESS_TOKEN. Ключ AI: GEMINI_API_KEY (безкоштовний, aistudio.google.com)
+# або OPENAI_API_KEY (платний). Якщо задано обидва, використовується Gemini.
 services:
   - type: web
     name: sofia-ai-backend
@@ -10,6 +11,8 @@ services:
     startCommand: node server.js
     healthCheckPath: /health
     envVars:
+      - key: GEMINI_API_KEY
+        sync: false
       - key: OPENAI_API_KEY
         sync: false
       - key: APP_ACCESS_TOKEN

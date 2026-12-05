@@ -67,6 +67,7 @@
     <string name="err_not_configured">API не налаштовано. Відкрий Налаштування → Підключення AI.</string>
     <string name="err_no_model">У прямому режимі потрібно вказати модель</string>
     <string name="err_auth">Невірний токен доступу або ключ API</string>
+    <string name="err_no_credit">На рахунку OpenAI немає коштів. Поповни баланс: platform.openai.com → Billing</string>
     <string name="err_rate_limit">Забагато запитів. Зачекай трохи</string>
     <string name="err_network">Немає з\'єднання із сервером</string>
     <string name="err_server">Помилка сервера AI</string>

@@ -30,14 +30,21 @@ function loadDotEnv() {
 
 function readConfig(env = process.env) {
   const list = (v) => (v || '').split(',').map((s) => s.trim()).filter(Boolean);
+  // Free Google Gemini (AI Studio key) takes priority when GEMINI_API_KEY is set; OpenAI stays as the fallback.
+  const gemini = !!env.GEMINI_API_KEY;
   const cfg = {
     port: parseInt(env.PORT || '8787', 10),
-    apiKey: env.OPENAI_API_KEY || '',
-    baseUrl: (env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, ''),
-    defaultModel: env.DEFAULT_MODEL || 'gpt-4o-mini',
+    provider: gemini ? 'gemini' : 'openai',
+    apiKey: gemini ? env.GEMINI_API_KEY : (env.OPENAI_API_KEY || ''),
+    baseUrl: gemini
+      ? (env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai').replace(/\/+$/, '')
+      : (env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, ''),
+    defaultModel: gemini ? (env.GEMINI_MODEL || 'gemini-3.5-flash-lite') : (env.DEFAULT_MODEL || 'gpt-4o-mini'),
     allowedModels: list(env.ALLOWED_MODELS),
     appToken: env.APP_ACCESS_TOKEN || '',
-    ttsEnabled: (env.TTS_ENABLED || 'true').toLowerCase() === 'true',
+    // Cloud TTS is OpenAI-only; with Gemini it stays off unless a separate TTS_API_KEY is given,
+    // and the app falls back to the phone's own voice.
+    ttsEnabled: (env.TTS_ENABLED || 'true').toLowerCase() === 'true' && (!gemini || !!env.TTS_API_KEY),
     ttsModel: env.TTS_MODEL || 'gpt-4o-mini-tts',
     ttsApiKey: env.TTS_API_KEY || env.OPENAI_API_KEY || '',
     ttsBaseUrl: (env.TTS_BASE_URL || env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, ''),
@@ -46,7 +53,7 @@ function readConfig(env = process.env) {
     maxBodyBytes: parseInt(env.MAX_BODY_KB || '512', 10) * 1024,
   };
   const problems = [];
-  if (!cfg.apiKey) problems.push('OPENAI_API_KEY is not set');
+  if (!cfg.apiKey) problems.push('Set GEMINI_API_KEY (free) or OPENAI_API_KEY');
   if (!cfg.appToken || cfg.appToken.length < 24) problems.push('APP_ACCESS_TOKEN must be at least 24 characters');
   return { cfg, problems };
 }
@@ -124,7 +131,9 @@ function createServer(cfg, { fetchImpl = globalThis.fetch, logger = console } = 
   }
 
   function resolveModel(requested) {
-    const model = (typeof requested === 'string' && requested.trim()) ? requested.trim() : cfg.defaultModel;
+    let model = (typeof requested === 'string' && requested.trim()) ? requested.trim() : cfg.defaultModel;
+    // The app may still ask for an OpenAI model name; Gemini only knows gemini-* models.
+    if (cfg.provider === 'gemini' && !model.startsWith('gemini')) model = cfg.defaultModel;
     if (cfg.allowedModels.length && !cfg.allowedModels.includes(model)) return { error: `Model "${model}" is not allowed on this server` };
     return { model };
   }
@@ -167,6 +176,12 @@ function createServer(cfg, { fetchImpl = globalThis.fetch, logger = console } = 
       return apiError(res, 502, 'AI provider is unreachable', 'upstream_error');
     }
     logger.log(`[chat] model=${model} stream=${!!payload.stream} status=${upstream.status} ${Date.now() - started}ms`);
+    if (!upstream.ok) {
+      // Log only the provider's error code (e.g. insufficient_quota), never message contents.
+      let code = null;
+      try { const j = await upstream.clone().json(); code = j?.error?.code || j?.error?.type; } catch { /* not JSON */ }
+      logger.error(`[chat] provider error status=${upstream.status} code=${code || 'unknown'}`);
+    }
     await pipeUpstream(upstream, res, payload.stream ? 'text/event-stream' : 'application/json');
   }
 
@@ -246,7 +261,7 @@ if (require.main === module) {
     process.exit(1);
   }
   createServer(cfg).listen(cfg.port, '0.0.0.0', () => {
-    console.log(`Mia AI backend listening on :${cfg.port} → ${cfg.baseUrl} (default model ${cfg.defaultModel})`);
+    console.log(`Mia AI backend listening on :${cfg.port} → ${cfg.provider} ${cfg.baseUrl} (default model ${cfg.defaultModel})`);
   });
 }
 

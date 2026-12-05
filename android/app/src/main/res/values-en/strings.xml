@@ -67,6 +67,7 @@
     <string name="err_not_configured">API is not configured. Open Settings → AI connection.</string>
     <string name="err_no_model">Direct mode requires a model name</string>
     <string name="err_auth">Invalid access token or API key</string>
+    <string name="err_no_credit">No credit on the OpenAI account. Top up at platform.openai.com → Billing</string>
     <string name="err_rate_limit">Too many requests. Please wait a bit</string>
     <string name="err_network">Can\'t reach the server</string>
     <string name="err_server">AI server error</string>
