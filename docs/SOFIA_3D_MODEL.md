@@ -107,6 +107,8 @@
 - Талія: `tools/avatar/reshape_waist.py` (після restyle) розширює талію на 20% у найвужчому місці (bind pose,
   плавно до стегон і грудей; волосся не чіпає), а `--amount 0 --butt-amount 0.15 --butt-center 0.9` трохи
   зменшує сідниці ззаду, `--hips-amount 0.08` звужує стегна з боків. Риг, ваги й анімації не змінюються.
+- Плечі: `tools/avatar/widen_shoulders.py --amount 0.015` подовжує ключиці (кістки Shoulder) на 1,5 см з кожного
+  боку; вершини, inverse bind matrices і ключі translation у кліпах зсуваються разом, анімації коректні.
 - Волосся: `tools/avatar/silk_hair.py` згладжує «бісерний» візерунок Meshy вздовж напрямку пасом
   (structure tensor), додає м'який блиск. Форму чолки так не змінити: це геометрія моделі (Blender/Meshy).
 
