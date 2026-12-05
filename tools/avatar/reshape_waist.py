@@ -6,6 +6,7 @@ curve: strongest at the narrowest point, zero at the hips and the bust, so the s
 Works on the bind pose, so the rig, weights and every animation stay valid.
 
 Usage: python3 reshape_waist.py in.glb out.glb [--amount 0.20] [--center 1.09] [--width 0.085]
+       [--butt-amount 0.12]   (rear of the hips flatter; use --amount 0 on an already reshaped GLB)
 """
 import argparse, io, sys, os
 import numpy as np
@@ -19,6 +20,10 @@ def main():
     ap.add_argument('--amount', type=float, default=0.20)
     ap.add_argument('--center', type=float, default=1.09)   # metres, narrowest waist height in bind pose
     ap.add_argument('--width', type=float, default=0.085)
+    ap.add_argument('--butt-amount', type=float, default=0.0)  # 0.12 = rear of the hips 12% flatter
+    ap.add_argument('--butt-center', type=float, default=0.0)  # 0 = find the fullest point automatically
+    ap.add_argument('--butt-width', type=float, default=0.07)
+    ap.add_argument('--profile', action='store_true')
     o = ap.parse_args()
     j, binc = read_glb(o.src)
     blobs = [bytes(binc[bv.get('byteOffset', 0):bv.get('byteOffset', 0) + bv['byteLength']]) for bv in j['bufferViews']]
@@ -75,6 +80,27 @@ def main():
         s[:, 0] = cx + (s[:, 0] - cx) * f
         s[:, 2] = cz + (s[:, 2] - cz) * f
         P[m] = s; moved += int(m.sum())
+    if o.profile or o.butt_amount:
+        prof = []
+        for y in np.arange(0.6, 1.0, step):
+            m = body & (P[:, 1] >= y) & (P[:, 1] < y + step) & (np.abs(P[:, 0]) < 0.25)
+            if m.sum() < 20: continue
+            s_ = P[m]
+            prof.append((y, np.percentile(s_[:, 2], 1), np.percentile(s_[:, 2], 99)))
+            if o.profile: print(round(y, 2), 'back', round(prof[-1][1], 3), 'front', round(prof[-1][2], 3))
+        if o.butt_amount:
+            bc = o.butt_center or min(prof, key=lambda t: t[1])[0] + step / 2
+            print('butt centre', round(bc, 3))
+            for y, zb, zf in prof:
+                m = body & (P[:, 1] >= y) & (P[:, 1] < y + step) & (np.abs(P[:, 0]) < 0.3)
+                s_ = P[m]
+                cz = (zb + zf) / 2
+                k = o.butt_amount * np.exp(-0.5 * ((s_[:, 1] - bc) / o.butt_width) ** 2)
+                behind = s_[:, 2] < cz
+                s_[behind, 2] = cz + (s_[behind, 2] - cz) * (1 - k[behind])
+                # and a touch narrower at the back
+                s_[behind, 0] = s_[behind, 0] * (1 - 0.3 * k[behind])
+                P[m] = s_; moved += int(m.sum())
     pa['min'] = P.min(0).tolist(); pa['max'] = P.max(0).tolist()
     raw = bytearray(blobs[pa['bufferView']]); off = pa.get('byteOffset', 0)
     raw[off:off + P.nbytes] = P.astype(np.float32).tobytes()
