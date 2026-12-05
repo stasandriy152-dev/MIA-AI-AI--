@@ -192,4 +192,9 @@
     <string name="model_missing_text">Положи файл sofia.glb в app/src/main/assets/models/ и пересобери приложение. Чат, голос и память работают и без модели.</string>
     <string name="model_loading">Загружаю 3D-модель…</string>
     <string name="model_error" formatted="true">Не удалось загрузить 3D-модель: %1$s</string>
+    <string name="framing_portrait">Лицо</string>
+    <string name="framing_half">По пояс</string>
+    <string name="framing_full">В полный рост</string>
+    <string name="avatar_change_view">Сменить план камеры</string>
+    <string name="avatar_gestures_hint">Проведи пальцем, чтобы повернуть Софию, сведи или разведи два пальца для масштаба, дважды коснись, чтобы сбросить</string>
 </resources>

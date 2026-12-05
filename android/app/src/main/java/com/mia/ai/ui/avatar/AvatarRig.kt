@@ -4,6 +4,8 @@ import android.util.Log
 import com.google.android.filament.Engine
 import com.google.android.filament.gltfio.FilamentAsset
 import com.google.android.filament.gltfio.FilamentInstance
+import com.mia.ai.ai.ConversationCues
+import com.mia.ai.ai.Cue
 import com.mia.ai.ai.Mood
 import com.mia.ai.voice.LipFrame
 import dev.romainguy.kotlin.math.Float3
@@ -11,56 +13,45 @@ import io.github.sceneview.node.CameraNode
 import kotlin.math.atan
 import kotlin.math.max
 
+/** How much of Sofia the camera shows. */
+enum class Framing { PORTRAIT, HALF, FULL }
+
 /**
- * Drives Sofia's GLB every frame on the render thread:
- *  - body clips from the file (idle / talking / listening / thinking / happy / sad) with crossfades,
- *    procedural breathing if the file has no clips;
- *  - blend shapes (blink, smile, emotions, visemes from real audio, eye gaze) via [ExpressionMixer];
- *  - head (and neck) turned towards the camera, plus small mood/state head motion.
+ * Drives Sofia's GLB every frame on the render thread by combining the controllers:
+ *  [SofiaBehaviorController] decides (base state, gestures, face mood, eye contact) →
+ *  [SofiaAnimationController] plays and blends body clips →
+ *  [SofiaLipSyncController] + [SofiaEmotionController] drive the face (when the model has blend shapes) →
+ *  head and neck turn towards the camera (the user), relaxed while a head gesture plays or while thinking.
  *
  * Assumes the glTF convention: the character faces +Z in its rest pose.
  */
-class AvatarRig(private val engine: Engine, private val instance: FilamentInstance) {
+class AvatarRig(engine: Engine, private val instance: FilamentInstance, greetOnStart: Boolean) {
     private val asset: FilamentAsset = instance.asset
     private val animator = instance.animator
     private val tm = engine.transformManager
-    private val rm = engine.renderableManager
 
-    private class MorphBinding(val renderable: Int, val shapes: Array<Shape?>, val weights: FloatArray)
     private class Bone(val instance: Int, val restLocal: FloatArray, val restWorld: FloatArray)
 
-    private val morphs: List<MorphBinding>
     private val head: Bone?
     private val neck: Bone?
     private val chest: Bone?
-    private val clipNames: List<String> = (0 until animator.animationCount).map { animator.getAnimationName(it) ?: "clip$it" }
 
-    val mixer: ExpressionMixer
+    val animation = SofiaAnimationController(engine, instance)
+    val emotion = SofiaEmotionController(engine, instance)
+    val lipSync = SofiaLipSyncController(emotion.shapes)
+    val hair = SofiaHairPhysics(engine, instance)
+    val behavior = SofiaBehaviorController(animation.available, greetOnStart = greetOnStart && animation.hasBody)
 
     /** Short human-readable summary, logged once for troubleshooting a new model. */
     val summary: String
 
     private var cameraEye = floatArrayOf(0f, 1.5f, 2f)
-    private var currentClip = -1
-    private var currentTime = 0f
-    private var previousClip = -1
-    private var previousTime = 0f
-    private var fade = 1f
+    private var cueSeq = ConversationCues.latest()
+    private val cues = ArrayList<Cue>(8)
+    private var eyeContact = 1f
+    private var lastDecision: BehaviorDecision? = null
 
     init {
-        val found = mutableSetOf<Shape>()
-        morphs = instance.entities.toList().mapNotNull { entity ->
-            val names = runCatching { asset.getMorphTargetNames(entity) }.getOrNull() ?: return@mapNotNull null
-            if (names.isEmpty() || !rm.hasComponent(entity)) return@mapNotNull null
-            val r = rm.getInstance(entity)
-            val count = runCatching { rm.getMorphTargetCount(r) }.getOrDefault(names.size)
-            if (count <= 0) return@mapNotNull null
-            val shapes = Array(count) { i -> names.getOrNull(i)?.let { ShapeNames.classify(it) } }
-            shapes.filterNotNull().forEach { found += it }
-            if (shapes.all { it == null }) null else MorphBinding(r, shapes, FloatArray(count))
-        }
-        mixer = ExpressionMixer(found)
-
         val named = instance.entities.map { it to (asset.getName(it) ?: "") }
         fun bone(exact: List<String>, contains: String, exclude: List<String>): Bone? {
             val norm = named.map { (e, n) -> e to n.lowercase().filter { it.isLetterOrDigit() } }
@@ -75,34 +66,43 @@ class AvatarRig(private val engine: Engine, private val instance: FilamentInstan
         }
         head = bone(
             listOf("head", "mixamorighead", "jbipchead", "ccbasehead", "bip01head", "bip001head", "defhead", "headjnt"),
-            "head", listOf("top", "end", "nub", "headset", "hair"),
+            "head", listOf("top", "end", "nub", "headset", "hair", "front"),
         )
         neck = bone(listOf("neck", "mixamorigneck", "jbipcneck", "ccbaseneckTwist01".lowercase(), "bip01neck", "defneck"), "neck", listOf("twist2", "end"))
         chest = bone(
             listOf("spine2", "mixamorigspine2", "jbipcupperchest", "jbipcchest", "upperchest", "chest", "ccbasespine02", "spine02", "spine1", "mixamorigspine1"),
             "chest", listOf("end"),
         )
-
-        summary = "clips=$clipNames, blendShapes=${found.size} (${found.joinToString(limit = 12)}), " +
+        summary = "clips=${animation.clipNames}, body=${animation.hasBody}, gestures=${animation.available.size}, " +
+            "blendShapes=${emotion.shapes.size} (${emotion.shapes.joinToString(limit = 12)}), lipSync=${lipSync.mode}, hairPhysics=${hair.active}, " +
             "head=${head != null}, neck=${neck != null}, chest=${chest != null}"
         Log.i("SofiaAvatar", summary)
     }
 
-    /** Places the camera for a head-and-shoulders portrait, using the head bone if there is one. */
-    fun frameCamera(camera: CameraNode) {
+    /**
+     * Places the camera. [zoom] > 1 moves closer. Uses the head bone if there is one; a model without a
+     * head bone may be a bust, so then the whole bounding box is framed.
+     */
+    fun frameCamera(camera: CameraNode, framing: Framing, zoom: Float) {
         val box = asset.boundingBox
         val c = box.center
         val h = box.halfExtent
         val height = max(0.1f, h[1] * 2f)
+        val bottom = c[1] - h[1]
         val top = c[1] + h[1]
         val headPos = head?.let { Mat4.position(it.restWorld) } ?: floatArrayOf(c[0], top - 0.07f * height, c[2])
-        // A model with no head bone may be a bust: then frame the whole box.
-        val visible = if (head != null) 0.48f * height else height * 1.1f
-        val target = if (head != null) floatArrayOf(headPos[0], headPos[1] - 0.11f * height, headPos[2]) else c.copyOf()
+        val (visible, targetY) = if (head == null) {
+            height * 1.1f to c[1]
+        } else when (framing) {
+            Framing.PORTRAIT -> 0.42f * height to headPos[1] - 0.09f * height
+            Framing.HALF -> 0.66f * height to headPos[1] - 0.22f * height
+            Framing.FULL -> 1.12f * height to bottom + 0.5f * height
+        }
         val focal = 50.0
         camera.focalLength = focal
         val tanHalf = 12f / focal.toFloat() // 24 mm sensor height
-        val distance = (visible / 2f) / tanHalf
+        val distance = (visible / 2f) / tanHalf / zoom.coerceIn(MIN_ZOOM, MAX_ZOOM)
+        val target = floatArrayOf(headPos[0], targetY, headPos[2])
         val eye = floatArrayOf(target[0], target[1] + 0.02f * height, headPos[2] + distance)
         camera.near = max(0.01f, distance * 0.05f)
         camera.far = distance * 20f + height * 4f
@@ -112,47 +112,44 @@ class AvatarRig(private val engine: Engine, private val instance: FilamentInstan
 
     /** One frame of animation. [dt] in seconds. */
     fun update(dt: Float, mood: Mood, lip: LipFrame, speaking: Boolean, listening: Boolean, thinking: Boolean) {
-        // 1. Restore procedurally driven bones so changes never accumulate (clips may overwrite them next).
-        for (b in listOfNotNull(head, neck, chest)) tm.setTransform(b.instance, b.restLocal)
+        cues.clear()
+        cueSeq = ConversationCues.drain(cueSeq, cues)
+        val lipFrame = lipSync.update(dt, lip, speaking)
+        val decision = behavior.update(
+            dt,
+            BehaviorInput(mood, speaking, listening, thinking, lipSync.voiceLevel),
+            cues,
+            animation.gesturePriority,
+        )
+        lastDecision = decision
 
-        // 2. Body animation from the file's clips, with crossfade between states.
-        if (clipNames.isNotEmpty()) {
-            val state = BodyState.from(mood, speaking, listening, thinking)
-            val wanted = BodyState.pickClip(clipNames, state) ?: 0
-            if (wanted != currentClip) {
-                previousClip = currentClip
-                previousTime = currentTime
-                currentClip = wanted
-                currentTime = 0f
-                fade = if (previousClip < 0) 1f else 0f
-            }
-            currentTime = loop(currentClip, currentTime + dt)
-            animator.applyAnimation(currentClip, currentTime)
-            if (fade < 1f && previousClip >= 0) {
-                previousTime = loop(previousClip, previousTime + dt)
-                fade = (fade + dt / CROSSFADE_SEC).coerceAtMost(1f)
-                animator.applyCrossFade(previousClip, previousTime, smooth(fade))
-            }
+        if (animation.hasBody) {
+            animation.setBase(decision.base)
+            decision.gesture?.let { animation.play(it) }
+            animation.update(dt)
+        } else {
+            // Models without usable clips: restore procedurally driven bones so changes never accumulate.
+            for (b in listOfNotNull(head, neck, chest)) tm.setTransform(b.instance, b.restLocal)
         }
 
-        // 3. Face.
-        val pose = mixer.update(dt, mood, lip, speaking, listening, thinking)
-        for (m in morphs) {
-            for (i in m.weights.indices) m.weights[i] = m.shapes[i]?.let { mixer.weight(it) } ?: 0f
-            rm.setMorphWeights(m.renderable, m.weights, 0)
-        }
+        val pose = emotion.update(dt, decision.faceMood, lipFrame, speaking, listening, decision.thinking)
 
-        // 4. Procedural breathing when the file has no body clips.
-        if (clipNames.isEmpty()) chest?.let { b ->
+        // Procedural breathing only when the file has no body clips (the clips breathe themselves).
+        if (!animation.hasBody) chest?.let { b ->
             val world = world(b.instance)
             val rot = Mat4.rotation(1f, 0f, 0f, -0.012f * pose.breath)
             setWorld(b.instance, Mat4.rotateAround(world, rot, Mat4.position(world)))
         }
 
-        // 5. Look at the camera (neck takes part of the turn), plus mood/state offsets.
-        neck?.let { lookAtCamera(it, weight = 0.35f, offsetScale = 0.4f, pose) }
-        head?.let { lookAtCamera(it, weight = 0.7f, offsetScale = 0.6f, pose) }
+        // Eye contact: head and neck turn towards the camera, less during head gestures and thinking.
+        val wantContact = decision.eyeContact * (1f - 0.85f * animation.headGestureWeight)
+        eyeContact += (wantContact - eyeContact) * (1f - kotlin.math.exp(-dt.coerceIn(0f, 0.1f) * 4f))
+        // With a full body rig the clips already move the head, so the expression offsets are softened.
+        val offsets = if (animation.hasBody) 0.5f else 1f
+        neck?.let { lookAtCamera(it, weight = 0.35f * eyeContact, offsetScale = 0.4f * offsets, pose) }
+        head?.let { lookAtCamera(it, weight = 0.7f * eyeContact, offsetScale = 0.6f * offsets, pose) }
 
+        hair.update(dt)
         animator.updateBoneMatrices()
     }
 
@@ -182,15 +179,9 @@ class AvatarRig(private val engine: Engine, private val instance: FilamentInstan
         tm.setTransform(ti, Mat4.multiply(Mat4.inverse(parentWorld), world))
     }
 
-    private fun loop(clip: Int, t: Float): Float {
-        val d = animator.getAnimationDuration(clip)
-        return if (d > 0f) t % d else 0f
-    }
-
-    private fun smooth(x: Float) = x * x * (3f - 2f * x)
-
     companion object {
-        const val CROSSFADE_SEC = 0.45f
+        const val MIN_ZOOM = 0.6f
+        const val MAX_ZOOM = 2.2f
         private val MAX_TURN = atan(1f) * 0.8f // ~36°
     }
 }

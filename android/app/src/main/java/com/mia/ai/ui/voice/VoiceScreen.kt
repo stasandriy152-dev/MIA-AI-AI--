@@ -11,8 +11,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,7 +59,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mia.ai.R
-import com.mia.ai.ui.avatar.SofiaAvatar
+import com.mia.ai.ui.avatar.Sofia3DView
 import com.mia.ai.ui.common.errorMessageRes
 import com.mia.ai.ui.common.miaViewModel
 import com.mia.ai.ui.theme.LocalMiaPalette
@@ -138,19 +136,16 @@ fun VoiceScreen(onBack: () -> Unit) {
             }
 
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                SofiaAvatar(
+                Sofia3DView(
                     mood = mood,
                     speaking = speaking,
                     lipSync = vm.lipSync,
                     listening = ui.phase == VoicePhase.LISTENING,
                     thinking = ui.phase == VoicePhase.THINKING,
                     glowColor = if (ui.phase == VoicePhase.LISTENING) p.accent else p.glow,
+                    // Tap on Sofia to interrupt her.
+                    onTap = { if (speaking) vm.interrupt() },
                     modifier = Modifier.fillMaxSize(),
-                )
-                // Tap anywhere on Sofia to interrupt her (overlay above the 3D surface).
-                Box(
-                    Modifier.matchParentSize()
-                        .clickable(remember { MutableInteractionSource() }, indication = null) { if (speaking) vm.interrupt() },
                 )
             }
 

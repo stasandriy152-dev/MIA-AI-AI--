@@ -1,7 +1,6 @@
 package com.mia.ai
 
 import com.mia.ai.ai.Mood
-import com.mia.ai.ui.avatar.BodyState
 import com.mia.ai.ui.avatar.ExpressionMixer
 import com.mia.ai.ui.avatar.Shape
 import com.mia.ai.ui.avatar.ShapeNames
@@ -29,21 +28,6 @@ class FaceRigTest {
         assertEquals(Shape.LOOK_UP_R, ShapeNames.classify("eyeLookUpRight"))
         assertNull(ShapeNames.classify("Hair_Long_01"))
         assertNull(ShapeNames.classify(""))
-    }
-
-    @Test fun clipsPickedByStateWithFallback() {
-        val clips = listOf("Armature|Idle_Breathing", "Talking_01", "Listening", "Thinking", "Happy", "Sad_Idle", "Blink")
-        assertEquals(1, BodyState.pickClip(clips, BodyState.TALKING))
-        assertEquals(2, BodyState.pickClip(clips, BodyState.LISTENING))
-        assertEquals(3, BodyState.pickClip(clips, BodyState.THINKING))
-        assertEquals(4, BodyState.pickClip(clips, BodyState.HAPPY))
-        assertEquals(5, BodyState.pickClip(clips, BodyState.SAD))
-        assertEquals(0, BodyState.pickClip(clips, BodyState.IDLE))
-        assertEquals(0, BodyState.pickClip(listOf("Idle", "Blink"), BodyState.TALKING))
-        assertEquals(0, BodyState.pickClip(listOf("mixamo.com"), BodyState.SAD))
-        assertNull(BodyState.pickClip(emptyList(), BodyState.IDLE))
-        assertEquals(BodyState.TALKING, BodyState.from(Mood.SAD, speaking = true, listening = false, thinking = false))
-        assertEquals(BodyState.THINKING, BodyState.from(Mood.HAPPY, speaking = false, listening = true, thinking = true))
     }
 
     private fun run(mixer: ExpressionMixer, seconds: Float, mood: Mood, lip: LipFrame = LipFrame.SILENT, speaking: Boolean = false) {

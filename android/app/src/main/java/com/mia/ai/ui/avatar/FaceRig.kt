@@ -110,40 +110,6 @@ object ShapeNames {
     }
 }
 
-/** Body clip states; clips are chosen by name keywords. */
-enum class BodyState(val keywords: List<String>) {
-    TALKING(listOf("talk", "speak", "speech", "conversation")),
-    LISTENING(listOf("listen", "attentive", "nod")),
-    THINKING(listOf("think", "ponder", "thought")),
-    HAPPY(listOf("happy", "joy", "laugh", "excite", "cheer")),
-    SAD(listOf("sad", "sorrow", "cry", "upset", "disappoint")),
-    IDLE(listOf("idle", "breath", "stand", "wait", "rest"));
-
-    companion object {
-        /** Clip names that are facial-only (driven procedurally here) and never used as body clips. */
-        private val faceOnly = listOf("blink", "smile", "viseme", "mouth", "lipsync", "eye", "look")
-
-        fun from(mood: Mood, speaking: Boolean, listening: Boolean, thinking: Boolean): BodyState = when {
-            speaking -> TALKING
-            thinking -> THINKING
-            listening -> LISTENING
-            mood == Mood.HAPPY || mood == Mood.FLIRTY -> HAPPY
-            mood == Mood.SAD -> SAD
-            mood == Mood.THINKING -> THINKING
-            else -> IDLE
-        }
-
-        /** Index of the best clip for [state] among [names], falling back to an idle clip, then clip 0. */
-        fun pickClip(names: List<String>, state: BodyState): Int? {
-            if (names.isEmpty()) return null
-            val lower = names.map { it.lowercase() }
-            val bodyIdx = lower.indices.filter { i -> faceOnly.none { lower[i].contains(it) } }
-            fun find(s: BodyState) = bodyIdx.firstOrNull { i -> s.keywords.any { lower[i].contains(it) } }
-            return find(state) ?: find(IDLE) ?: bodyIdx.firstOrNull() ?: 0
-        }
-    }
-}
-
 /** Head/eye offsets in radians produced by the mixer, applied by the 3D rig on top of "look at camera". */
 data class HeadPose(val yaw: Float, val pitch: Float, val roll: Float, val breath: Float)
 
