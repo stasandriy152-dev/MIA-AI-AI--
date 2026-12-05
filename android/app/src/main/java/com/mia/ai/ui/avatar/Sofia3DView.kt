@@ -171,7 +171,16 @@ private fun SofiaScene(
             val node = ModelNode(modelInstance = instance, autoAnimate = false, scaleToUnits = null, centerOrigin = null)
             childNodes += node
             modelNode = node
-            val r = AvatarRig(engine, instance, greetOnStart = !greetedThisProcess)
+            val r = try {
+                AvatarRig(engine, instance, greetOnStart = !greetedThisProcess)
+            } catch (e: Throwable) {
+                // The model itself loaded: keep showing it (whole body framed), report the animation problem.
+                Log.e("SofiaAvatar", "rig init failed", e)
+                AvatarRig.frameWholeModel(instance.asset, cameraNode)
+                val cause = generateSequence(e) { it.cause }.last()
+                state = LoadState.Failed("${cause.javaClass.simpleName}: ${cause.message.orEmpty()}".take(160))
+                return@LaunchedEffect
+            }
             greetedThisProcess = true
             reframe[0] = true
             rig = r

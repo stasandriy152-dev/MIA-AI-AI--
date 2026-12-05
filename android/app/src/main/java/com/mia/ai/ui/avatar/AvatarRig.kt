@@ -180,6 +180,18 @@ class AvatarRig(engine: Engine, private val instance: FilamentInstance, greetOnS
     }
 
     companion object {
+        /** Fallback framing of the whole bounding box (used when the rig could not be built). */
+        fun frameWholeModel(asset: FilamentAsset, camera: CameraNode) {
+            val c = asset.boundingBox.center
+            val h = asset.boundingBox.halfExtent
+            val height = max(0.1f, h[1] * 2f)
+            camera.focalLength = 50.0
+            val distance = (height * 1.15f / 2f) / (12f / 50f)
+            camera.near = max(0.01f, distance * 0.05f)
+            camera.far = distance * 20f
+            camera.lookAt(Float3(c[0], c[1], c[2] + distance), Float3(c[0], c[1], c[2]), Float3(0f, 1f, 0f))
+        }
+
         const val MIN_ZOOM = 0.6f
         const val MAX_ZOOM = 2.2f
         private val MAX_TURN = atan(1f) * 0.8f // ~36°

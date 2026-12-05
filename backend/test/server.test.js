@@ -88,6 +88,31 @@ test('gemini mode replaces openai model names', async (t) => {
   assert.strictEqual(seen.body.model, 'gemini-3.5-flash-lite');
 });
 
+test('invalid gemini key is reported as 401 and keys are trimmed', async (t) => {
+  let auth;
+  const upstream = http.createServer((req, res) => {
+    auth = req.headers.authorization;
+    req.resume(); req.on('end', () => {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify([{ error: { code: 400, message: 'API key not valid. Please pass a valid API key.', status: 'INVALID_ARGUMENT', details: [{ reason: 'API_KEY_INVALID' }] } }]));
+    });
+  });
+  await new Promise((r) => upstream.listen(0, '127.0.0.1', r));
+  const logs = [];
+  const { cfg } = readConfig({ GEMINI_API_KEY: '  g-key\n', GEMINI_BASE_URL: `http://127.0.0.1:${upstream.address().port}/openai`, APP_ACCESS_TOKEN: TOKEN });
+  const app = createServer(cfg, { logger: { log() {}, error(m) { logs.push(m); } } });
+  await new Promise((r) => app.listen(0, '127.0.0.1', r));
+  t.after(() => { app.close(); upstream.close(); });
+  const r = await fetch(`http://127.0.0.1:${app.address().port}/v1/chat/completions`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ stream: true, messages: [{ role: 'user', content: 'привіт' }] }),
+  });
+  assert.strictEqual(auth, 'Bearer g-key');
+  assert.strictEqual(r.status, 401);
+  assert.match((await r.json()).error.message, /gemini API key/);
+  assert.ok(logs.some((l) => l.includes('reason=API_KEY_INVALID')));
+});
+
 test('backend end-to-end', async (t) => {
   const up = await startUpstream();
   const app = await startApp(up.url, { ALLOWED_MODELS: 'gpt-4o-mini,gpt-4o' });

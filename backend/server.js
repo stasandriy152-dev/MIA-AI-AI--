@@ -32,6 +32,7 @@ function loadDotEnv() {
 function readConfig(env = process.env) {
   const list = (v) => (v || '').split(',').map((s) => s.trim()).filter(Boolean);
   // Free Google Gemini (AI Studio key) takes priority when GEMINI_API_KEY is set; OpenAI stays as the fallback.
+  for (const k of ['GEMINI_API_KEY', 'OPENAI_API_KEY', 'TTS_API_KEY', 'APP_ACCESS_TOKEN']) if (typeof env[k] === 'string') env = { ...env, [k]: env[k].trim() };
   const gemini = !!env.GEMINI_API_KEY;
   const cfg = {
     port: parseInt(env.PORT || '8787', 10),
@@ -162,6 +163,24 @@ function createServer(cfg, { fetchImpl = globalThis.fetch, logger = console } = 
     stream.pipe(res);
   }
 
+  // Provider errors are small JSON bodies (OpenAI: {error}, Gemini: [{error}]). Log the reason so it shows in
+  // the host's logs, and answer the app in one OpenAI-style shape. A bad provider key becomes 401 so the app
+  // says "wrong key" instead of a vague "request rejected".
+  async function relayProviderError(upstream, res) {
+    let e = {};
+    try {
+      const j = JSON.parse(await upstream.text());
+      e = (Array.isArray(j) ? j[0] : j)?.error || {};
+    } catch { /* not JSON */ }
+    const reason = (Array.isArray(e.details) && e.details.map((d) => d && d.reason).find(Boolean)) || e.code || e.type || e.status || 'unknown';
+    const message = String(e.message || `Provider returned HTTP ${upstream.status}`).slice(0, 300);
+    logger.error(`[chat] provider error status=${upstream.status} reason=${reason} message=${message}`);
+    const badKey = reason === 'API_KEY_INVALID' || /api key not valid|incorrect api key|invalid api key/i.test(message);
+    if (badKey) return apiError(res, 401, `The ${cfg.provider} API key on the server is invalid: ${message}`, 'authentication_error');
+    const status = upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502;
+    return sendJson(res, status, { error: { message, type: e.type || 'upstream_error', code: typeof reason === 'string' ? reason.toLowerCase() : reason } });
+  }
+
   async function handleChat(req, res) {
     let body;
     try { body = JSON.parse(await readBody(req, cfg.maxBodyBytes)); } catch (e) {
@@ -190,12 +209,7 @@ function createServer(cfg, { fetchImpl = globalThis.fetch, logger = console } = 
       return apiError(res, 502, 'AI provider is unreachable', 'upstream_error');
     }
     logger.log(`[chat] model=${model} stream=${!!payload.stream} status=${upstream.status} ${Date.now() - started}ms`);
-    if (!upstream.ok) {
-      // Log only the provider's error code (e.g. insufficient_quota), never message contents.
-      let code = null;
-      try { const j = await upstream.clone().json(); code = j?.error?.code || j?.error?.type; } catch { /* not JSON */ }
-      logger.error(`[chat] provider error status=${upstream.status} code=${code || 'unknown'}`);
-    }
+    if (!upstream.ok) return relayProviderError(upstream, res);
     await pipeUpstream(upstream, res, payload.stream ? 'text/event-stream' : 'application/json');
   }
 
