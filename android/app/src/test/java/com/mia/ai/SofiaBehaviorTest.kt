@@ -12,6 +12,7 @@ import com.mia.ai.ui.avatar.Shape
 import com.mia.ai.ui.avatar.SofiaBehaviorController
 import com.mia.ai.ui.avatar.SofiaClip
 import com.mia.ai.ui.avatar.SofiaLipSyncController
+import com.mia.ai.ui.avatar.SpringMath
 import com.mia.ai.voice.LipFrame
 import com.mia.ai.voice.Viseme
 import org.junit.Assert.assertEquals
@@ -37,7 +38,9 @@ class SofiaBehaviorTest {
         assertEquals(10, map[SofiaClip.IDLE_HANDS_BEHIND])
         assertEquals(3, map[SofiaClip.WAVE])
         assertEquals(0, map[SofiaClip.WALK])
-        assertEquals(SofiaClip.entries.size, map.size)
+        assertNull(map[SofiaClip.ARMS_CROSSED]) // not in this model
+        assertNull(map[SofiaClip.SIT])
+        assertEquals(SofiaClip.entries.size - 3, map.size)
         val other = SofiaClip.resolve(listOf("Armature|Idle_Breathing", "Talking_01", "mixamo.com"))
         assertEquals(0, other[SofiaClip.IDLE])
         assertEquals(1, other[SofiaClip.TALKING])
@@ -166,5 +169,17 @@ class SofiaBehaviorTest {
         for (i in 0 until 16) assertEquals(half[i], back[i], 1e-3f)
         q.toMatrix(0, back) // masked out: unchanged
         for (i in 0 until 16) assertTrue(abs(rot[i] - back[i]) < 1e-4f)
+    }
+
+    @Test fun hairSpringStaysOutOfBodyAndKeepsLength() {
+        val head = floatArrayOf(0f, 1.6f, 0f)
+        val tail = floatArrayOf(0f, 1.55f, 0.01f) // inside the head sphere
+        SpringMath.collide(tail, listOf(head to 0.1f))
+        val d = Math.sqrt(((tail[0] - head[0]) * (tail[0] - head[0]) + (tail[1] - head[1]) * (tail[1] - head[1]) + (tail[2] - head[2]) * (tail[2] - head[2])).toDouble())
+        assertEquals(0.1, d, 1e-4)
+        val root = floatArrayOf(0f, 0f, 0f)
+        val t = floatArrayOf(0f, -0.5f, 0f)
+        SpringMath.keepLength(root, t, 0.2f)
+        assertEquals(-0.2f, t[1], 1e-5f)
     }
 }

@@ -22,7 +22,11 @@ enum class SofiaClip(val exact: String, val keywords: List<String>, val loops: B
     TURN_RIGHT("TurnRight", listOf("turnright"), false),
     SHY("Shy", listOf("shy"), false),
     LAUGH("Laugh", listOf("laugh"), false),
-    WALK("Walking", listOf("walk"), true);
+    WALK("Walking", listOf("walk"), true),
+    // Used automatically when the model has them (e.g. extra clips from Meshy / Mixamo, see docs).
+    ARMS_CROSSED("ArmsCrossed", listOf("armscross", "crossarm", "crossed"), true),
+    ADJUST_GLASSES("AdjustGlasses", listOf("glasses"), false),
+    SIT("Sitting", listOf("sit"), true);
 
     companion object {
         /** Maps each logical clip to an index in [names] (null when the model has no such clip). */
@@ -156,7 +160,7 @@ class SofiaBehaviorController(
 
         // Idle variants change slowly; hands-behind-the-back is the calm default between messages.
         if (time >= nextIdleSwitch) {
-            val options = listOf(SofiaClip.IDLE, SofiaClip.IDLE_WEIGHT_SHIFT, SofiaClip.IDLE_HANDS_BEHIND).filter { it in available && it != idleVariant }
+            val options = listOf(SofiaClip.IDLE, SofiaClip.IDLE_WEIGHT_SHIFT, SofiaClip.IDLE_HANDS_BEHIND, SofiaClip.ARMS_CROSSED).filter { it in available && it != idleVariant }
             if (options.isNotEmpty()) idleVariant = options[random.nextInt(options.size)]
             nextIdleSwitch = time + 18f + random.nextFloat() * 22f
         }
@@ -203,10 +207,11 @@ class SofiaBehaviorController(
         val clip = when {
             input.listening -> if (random.nextFloat() < 0.7f) SofiaClip.NOD else SofiaClip.HEAD_TILT
             input.speaking -> if (random.nextFloat() < 0.6f) SofiaClip.HEAD_TILT else SofiaClip.NOD
-            thinking -> SofiaClip.LOOK_AROUND
+            thinking -> if (SofiaClip.ADJUST_GLASSES in available && random.nextFloat() < 0.3f) SofiaClip.ADJUST_GLASSES else SofiaClip.LOOK_AROUND
             else -> when (random.nextInt(10)) {
                 in 0..4 -> SofiaClip.LOOK_AROUND
-                in 5..6 -> SofiaClip.HEAD_TILT
+                5 -> SofiaClip.HEAD_TILT
+                6 -> if (SofiaClip.ADJUST_GLASSES in available) SofiaClip.ADJUST_GLASSES else SofiaClip.HEAD_TILT
                 7 -> SofiaClip.TURN_LEFT
                 8 -> SofiaClip.TURN_RIGHT
                 else -> if (input.mood == Mood.FLIRTY) SofiaClip.SHY else SofiaClip.HEAD_TILT

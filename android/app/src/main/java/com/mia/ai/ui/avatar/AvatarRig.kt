@@ -39,6 +39,7 @@ class AvatarRig(engine: Engine, private val instance: FilamentInstance, greetOnS
     val animation = SofiaAnimationController(engine, instance)
     val emotion = SofiaEmotionController(engine, instance)
     val lipSync = SofiaLipSyncController(emotion.shapes)
+    val hair = SofiaHairPhysics(engine, instance)
     val behavior = SofiaBehaviorController(animation.available, greetOnStart = greetOnStart && animation.hasBody)
 
     /** Short human-readable summary, logged once for troubleshooting a new model. */
@@ -73,7 +74,7 @@ class AvatarRig(engine: Engine, private val instance: FilamentInstance, greetOnS
             "chest", listOf("end"),
         )
         summary = "clips=${animation.clipNames}, body=${animation.hasBody}, gestures=${animation.available.size}, " +
-            "blendShapes=${emotion.shapes.size} (${emotion.shapes.joinToString(limit = 12)}), lipSync=${lipSync.mode}, " +
+            "blendShapes=${emotion.shapes.size} (${emotion.shapes.joinToString(limit = 12)}), lipSync=${lipSync.mode}, hairPhysics=${hair.active}, " +
             "head=${head != null}, neck=${neck != null}, chest=${chest != null}"
         Log.i("SofiaAvatar", summary)
     }
@@ -148,6 +149,7 @@ class AvatarRig(engine: Engine, private val instance: FilamentInstance, greetOnS
         neck?.let { lookAtCamera(it, weight = 0.35f * eyeContact, offsetScale = 0.4f * offsets, pose) }
         head?.let { lookAtCamera(it, weight = 0.7f * eyeContact, offsetScale = 0.6f * offsets, pose) }
 
+        hair.update(dt)
         animator.updateBoneMatrices()
     }
 

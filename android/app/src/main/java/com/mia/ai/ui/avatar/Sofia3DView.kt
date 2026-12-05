@@ -215,7 +215,12 @@ private fun SofiaScene(
                 return true
             }
         })
-        { e: MotionEvent -> pinch.onTouchEvent(e); if (!pinch.isInProgress) tap.onTouchEvent(e); true }
+        val handler: (MotionEvent) -> Boolean = { e ->
+            pinch.onTouchEvent(e)
+            if (!pinch.isInProgress) tap.onTouchEvent(e)
+            true
+        }
+        handler
     }
 
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
