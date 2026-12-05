@@ -41,6 +41,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -513,6 +514,38 @@ private fun PhoneControlRow() {
     }
 }
 
+/** "Only my voice": record the owner's voiceprint for the wake word, or forget it. */
+@Composable
+private fun MyVoiceRows(vm: SettingsViewModel) {
+    val p = LocalMiaPalette.current
+    val st by vm.enroll.collectAsStateWithLifecycle()
+    Text(stringResource(R.string.my_voice), color = p.textPrimary)
+    Text(
+        when (val e = st) {
+            is VoiceEnrollState.Idle -> stringResource(if (e.saved) R.string.my_voice_on else R.string.my_voice_hint)
+            is VoiceEnrollState.Downloading -> stringResource(R.string.wake_downloading, (e.progress * 100).toInt())
+            is VoiceEnrollState.Recording -> stringResource(R.string.my_voice_say, com.mia.ai.assistant.Voiceprint.SAMPLES - e.done)
+            VoiceEnrollState.Failed -> stringResource(R.string.my_voice_failed)
+        },
+        color = when (st) {
+            is VoiceEnrollState.Recording -> p.accentSoft
+            VoiceEnrollState.Failed -> MaterialTheme.colorScheme.error
+            else -> p.textSecondary
+        },
+        style = if (st is VoiceEnrollState.Recording) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodySmall,
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        when (val e = st) {
+            is VoiceEnrollState.Recording -> OutlinedButton(onClick = vm::cancelRecording) { Text(stringResource(R.string.cancel)) }
+            is VoiceEnrollState.Downloading -> {}
+            else -> {
+                OutlinedButton(onClick = vm::recordMyVoice) { Text(stringResource(if (e is VoiceEnrollState.Idle && e.saved) R.string.my_voice_again else R.string.my_voice_record)) }
+                if (e is VoiceEnrollState.Idle && e.saved) TextButton(onClick = vm::forgetMyVoice) { Text(stringResource(R.string.my_voice_forget)) }
+            }
+        }
+    }
+}
+
 /** Wake word "Софіє", default assistant, and permissions for calls. */
 @Composable
 private fun AssistantRows(vm: SettingsViewModel, s: AppSettings) {
@@ -540,6 +573,7 @@ private fun AssistantRows(vm: SettingsViewModel, s: AppSettings) {
             if (d < 0f) Text(stringResource(R.string.wake_download_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             else Text(stringResource(R.string.wake_downloading, (d * 100).toInt()), color = p.accentSoft, style = MaterialTheme.typography.bodySmall)
         }
+        if (s.wakeWord) MyVoiceRows(vm)
 
         Text(stringResource(R.string.assistant_default), color = p.textPrimary)
         Text(stringResource(R.string.assistant_default_hint), color = p.textSecondary, style = MaterialTheme.typography.bodySmall)
