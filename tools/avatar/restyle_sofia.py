@@ -29,8 +29,8 @@ def masks(a):
     mx = a.max(-1); mn = a.min(-1); s = (mx - mn) / (mx + 1e-6)
     dress = ((s < 0.22) & (b >= r - 0.02) & (mx > 0.10) & (mx < 0.55)).astype(np.float32)
     big = soft(dress, 6) > 0.72                      # only large fabric patches survive
-    near_big = soft(big.astype(np.float32), 8) > 0.03  # grow back to the patch edges (no grey seams)
-    loose = (s < 0.40) & (mx < 0.80) & (mx > 0.05) & ((r - b) < 0.05)  # never warm skin
+    near_big = soft(big.astype(np.float32), 12) > 0.02  # grow back to the patch edges (no grey seams)
+    loose = (s < 0.45) & (mx < 0.80) & ((r - b) < 0.05)  # never warm skin
     dress = soft((near_big & loose).astype(np.float32), 0.8)
     hair = ((mx < 0.5) & (r > b + 0.03) & (s > 0.18)).astype(np.float32)
     # Keep away from skin islands: their padding is brown too, and darkening it shows as seams on the legs.
