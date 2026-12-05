@@ -47,7 +47,7 @@ data class VoiceUiState(
 class VoiceViewModel(private val c: AppContainer) : ViewModel() {
     val settings: StateFlow<AppSettings> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
     val mood: StateFlow<Mood> = c.brain.mood
-    val live = LiveVoiceController(c, viewModelScope)
+    val live = c.live
     val liveState: StateFlow<LiveState> = live.state
 
     private val _mode = MutableStateFlow(VoiceMode.LIVE)
@@ -180,7 +180,7 @@ class VoiceViewModel(private val c: AppContainer) : ViewModel() {
         active = false
         speech.cancel()
         c.tts.stop()
-        live.stop()
+        // A live call keeps going in the background (with a notification) so Sofia can open/close apps.
     }
 
     fun onResume() { active = true }
@@ -188,7 +188,6 @@ class VoiceViewModel(private val c: AppContainer) : ViewModel() {
     override fun onCleared() {
         speech.destroy()
         c.tts.stop()
-        live.release()
         super.onCleared()
     }
 }

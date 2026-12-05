@@ -38,7 +38,7 @@ S = {
 "speaking_tap_to_interrupt": ("Говорю… (торкнись, щоб перервати)", "Speaking… (tap to interrupt)", "Говорю… (коснись, чтобы прервать)"),
 "voice_tap_to_talk": ("Натисни на мікрофон і говори", "Tap the mic and talk", "Нажми на микрофон и говори"),
 "hands_free": ("Без рук", "Hands-free", "Без рук"),
-"voice_privacy_note": ("Мікрофон працює лише поки ти на цьому екрані та після натискання кнопки", "The microphone works only on this screen and after you tap the button", "Микрофон работает только на этом экране и после нажатия кнопки"),
+"voice_privacy_note": ("Мікрофон працює лише під час розмови. Коли ти в іншому додатку, видно сповіщення «Софія на зв'язку»", 'The microphone works only during a call. In other apps you\'ll see a "Sofia is on the call" notification', 'Микрофон работает только во время разговора. В других приложениях видно уведомление «София на связи»'),
 "chat_empty": ("Напиши Софії перше повідомлення 💜", "Send Sofia your first message 💜", "Напиши Софии первое сообщение 💜"),
 "message_hint": ("Повідомлення…", "Message…", "Сообщение…"),
 "voice_input": ("Голосове введення", "Voice input", "Голосовой ввод"),
@@ -238,6 +238,15 @@ S = {
 'gemini_voice_choice': ('Голос Софії (Gemini)', "Sofia's voice (Gemini)", 'Голос Софии (Gemini)'),
 'gemini_voice_hint': ('Усі ці голоси жіночі. Обери, який звучить найприродніше для тебе — зміна діє з наступної розмови.', 'All these voices are female. Pick the one that sounds most natural to you — applies from the next call.', 'Все эти голоса женские. Выбери самый естественный для тебя — действует со следующего разговора.'),
 'openai_voice_choice': ('Голос Софії (OpenAI)', "Sofia's voice (OpenAI)", 'Голос Софии (OpenAI)'),
+'live_call_channel': ('Голосова розмова з Софією', 'Voice call with Sofia', 'Голосовой разговор с Софией'),
+'live_call_notification': ("Софія на зв'язку і слухає тебе", 'Sofia is on the call and listening', 'София на связи и слушает тебя'),
+'phone_control': ('Керування телефоном', 'Phone control', 'Управление телефоном'),
+'phone_control_on': ('Увімкнено: Софія може відкривати й закривати додатки', 'On: Sofia can open and close apps', 'Включено: София может открывать и закрывать приложения'),
+'phone_control_off': ('Вимкнено: Софія відкриває додатки лише поки її екран відкритий', 'Off: Sofia can open apps only while her screen is open', 'Выключено: София открывает приложения только пока её экран открыт'),
+'phone_control_button': ('Увімкнути в Спеціальних можливостях', 'Turn on in Accessibility', 'Включить в Специальных возможностях'),
+'phone_control_hint': ('Скажи «відкрий ютуб», «закрий це», «на головний екран». Знайди «Sofia AI» у списку й увімкни. Якщо перемикач сірий: Налаштування телефону → Додатки → Sofia AI → ⋮ → «Дозволити обмежені налаштування». Софія не читає твій екран.', 'Say "open YouTube", "close this", "go home". Find "Sofia AI" in the list and turn it on. If the switch is grey: phone Settings → Apps → Sofia AI → ⋮ → "Allow restricted settings". Sofia doesn\'t read your screen.', 'Скажи «открой ютуб», «закрой это», «на главный экран». Найди «Sofia AI» в списке и включи. Если переключатель серый: Настройки телефона → Приложения → Sofia AI → ⋮ → «Разрешить ограниченные настройки». София не читает твой экран.'),
+'phone_control_service_label': ('Sofia AI — керування голосом', 'Sofia AI — voice control', 'Sofia AI — управление голосом'),
+'phone_control_service_desc': ('Дозволяє Софії за твоїм голосовим проханням відкривати додатки, повертатися на головний екран, натискати «Назад» і показувати недавні додатки. Софія не читає вміст екрана й не збирає дані.', 'Lets Sofia open apps, go to the home screen, press Back and show recent apps when you ask by voice. Sofia does not read the screen or collect data.', 'Позволяет Софии по твоей голосовой просьбе открывать приложения, возвращаться на главный экран, нажимать «Назад» и показывать недавние приложения. София не читает экран и не собирает данные.'),
 }
 
 def esc(v):

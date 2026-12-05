@@ -163,6 +163,8 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
         var everConnected = false
         try {
             callAudio.start()
+            // Keeps the call alive when the user switches to another app (shows a notification).
+            LiveCallService.start(c.appContext)
             while (true) {
                 sessionReadyAt = 0L
                 val result = try {
@@ -196,6 +198,7 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
             withContext(NonCancellable) {
                 teardown()
                 callAudio.stop()
+                LiveCallService.stop(c.appContext)
                 finishTurn(interrupted = true)
                 _speaking.value = false
                 if (_state.value.status != LiveStatus.FAILED) _state.update { it.copy(status = LiveStatus.IDLE) }
@@ -316,6 +319,15 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
                 dropReply = false
             }
             is LiveEvent.ResumeHandle -> resumeHandle = e.handle
+            is LiveEvent.ToolCall -> {
+                val p = protocol
+                val ws = socket
+                Log.i(TAG, "tool call ${e.name}")
+                scope.launch {
+                    val result = c.phone.execute(e.name, e.args)
+                    if (p != null && ws != null && ws == socket) p.toolResult(e.id, e.name, result).forEach { ws.send(it) }
+                }
+            }
             is LiveEvent.Error -> {
                 Log.w(TAG, "service error: ${e.message}")
                 _state.update { it.copy(error = classify(e.message).takeIf { k -> k.kind != LiveErrorKind.OTHER } ?: LiveError(LiveErrorKind.OTHER, e.message)) }

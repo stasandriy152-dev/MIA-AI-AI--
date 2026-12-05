@@ -35,7 +35,7 @@
     <string name="speaking_tap_to_interrupt">Говорю… (торкнись, щоб перервати)</string>
     <string name="voice_tap_to_talk">Натисни на мікрофон і говори</string>
     <string name="hands_free">Без рук</string>
-    <string name="voice_privacy_note">Мікрофон працює лише поки ти на цьому екрані та після натискання кнопки</string>
+    <string name="voice_privacy_note">Мікрофон працює лише під час розмови. Коли ти в іншому додатку, видно сповіщення «Софія на зв\'язку»</string>
     <string name="chat_empty">Напиши Софії перше повідомлення 💜</string>
     <string name="message_hint">Повідомлення…</string>
     <string name="voice_input">Голосове введення</string>
@@ -241,4 +241,13 @@
     <string name="gemini_voice_choice">Голос Софії (Gemini)</string>
     <string name="gemini_voice_hint">Усі ці голоси жіночі. Обери, який звучить найприродніше для тебе — зміна діє з наступної розмови.</string>
     <string name="openai_voice_choice">Голос Софії (OpenAI)</string>
+    <string name="live_call_channel">Голосова розмова з Софією</string>
+    <string name="live_call_notification">Софія на зв\'язку і слухає тебе</string>
+    <string name="phone_control">Керування телефоном</string>
+    <string name="phone_control_on">Увімкнено: Софія може відкривати й закривати додатки</string>
+    <string name="phone_control_off">Вимкнено: Софія відкриває додатки лише поки її екран відкритий</string>
+    <string name="phone_control_button">Увімкнути в Спеціальних можливостях</string>
+    <string name="phone_control_hint">Скажи «відкрий ютуб», «закрий це», «на головний екран». Знайди «Sofia AI» у списку й увімкни. Якщо перемикач сірий: Налаштування телефону → Додатки → Sofia AI → ⋮ → «Дозволити обмежені налаштування». Софія не читає твій екран.</string>
+    <string name="phone_control_service_label">Sofia AI — керування голосом</string>
+    <string name="phone_control_service_desc">Дозволяє Софії за твоїм голосовим проханням відкривати додатки, повертатися на головний екран, натискати «Назад» і показувати недавні додатки. Софія не читає вміст екрана й не збирає дані.</string>
 </resources>

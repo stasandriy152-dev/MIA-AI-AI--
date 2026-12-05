@@ -35,7 +35,7 @@
     <string name="speaking_tap_to_interrupt">Speaking… (tap to interrupt)</string>
     <string name="voice_tap_to_talk">Tap the mic and talk</string>
     <string name="hands_free">Hands-free</string>
-    <string name="voice_privacy_note">The microphone works only on this screen and after you tap the button</string>
+    <string name="voice_privacy_note">The microphone works only during a call. In other apps you\'ll see a \"Sofia is on the call\" notification</string>
     <string name="chat_empty">Send Sofia your first message 💜</string>
     <string name="message_hint">Message…</string>
     <string name="voice_input">Voice input</string>
@@ -241,4 +241,13 @@
     <string name="gemini_voice_choice">Sofia\'s voice (Gemini)</string>
     <string name="gemini_voice_hint">All these voices are female. Pick the one that sounds most natural to you — applies from the next call.</string>
     <string name="openai_voice_choice">Sofia\'s voice (OpenAI)</string>
+    <string name="live_call_channel">Voice call with Sofia</string>
+    <string name="live_call_notification">Sofia is on the call and listening</string>
+    <string name="phone_control">Phone control</string>
+    <string name="phone_control_on">On: Sofia can open and close apps</string>
+    <string name="phone_control_off">Off: Sofia can open apps only while her screen is open</string>
+    <string name="phone_control_button">Turn on in Accessibility</string>
+    <string name="phone_control_hint">Say \"open YouTube\", \"close this\", \"go home\". Find \"Sofia AI\" in the list and turn it on. If the switch is grey: phone Settings → Apps → Sofia AI → ⋮ → \"Allow restricted settings\". Sofia doesn\'t read your screen.</string>
+    <string name="phone_control_service_label">Sofia AI — voice control</string>
+    <string name="phone_control_service_desc">Lets Sofia open apps, go to the home screen, press Back and show recent apps when you ask by voice. Sofia does not read the screen or collect data.</string>
 </resources>

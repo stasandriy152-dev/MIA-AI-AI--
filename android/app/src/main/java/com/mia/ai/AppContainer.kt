@@ -49,10 +49,15 @@ class AppContainer(context: Context) {
     val brain = MiaBrain(llm, chat, settings, promptBuilder, memoryExtractor, summarizer, appScope)
     val tts = TtsManager(appContext, llm, settings, appScope)
     val status = StatusMonitor(llm, settings)
+    val phone = com.mia.ai.phone.PhoneActions(appContext)
+
+    /** The live voice call lives here (not in a screen) so it can continue while another app is open. */
+    val live by lazy { com.mia.ai.voice.live.LiveVoiceController(this, appScope) }
 
     /** Wipes every piece of personal data stored on the device. */
     suspend fun deleteAllData() {
         tts.stop()
+        live.stop()
         scheduler.cancelAll()
         reminders.cancelAllScheduled()
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { database.clearAllTables() }
