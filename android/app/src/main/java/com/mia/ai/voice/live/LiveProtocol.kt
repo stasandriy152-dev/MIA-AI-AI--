@@ -2,6 +2,7 @@ package com.mia.ai.voice.live
 
 import com.mia.ai.ai.LiveTicket
 import com.mia.ai.phone.PhoneActions
+import com.mia.ai.phone.ToolSpec
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -49,6 +50,17 @@ interface LiveProtocol {
     fun parse(text: String): List<LiveEvent>
     /** Answer to a [LiveEvent.ToolCall]. */
     fun toolResult(id: String, name: String, result: String): List<String>
+}
+
+/** JSON schema of a tool's arguments (Gemini uses upper-case OpenAPI type names). */
+private fun schema(tool: ToolSpec, upper: Boolean): JsonObject = buildJsonObject {
+    fun t(type: String) = if (upper) type.uppercase() else type
+    put("type", t("object"))
+    putJsonObject("properties") {
+        tool.params.forEach { p -> putJsonObject(p.name) { put("type", t(p.type)); put("description", p.description) } }
+    }
+    val required = tool.params.filter { it.required }
+    if (required.isNotEmpty()) putJsonArray("required") { required.forEach { add(JsonPrimitive(it.name)) } }
 }
 
 /** Argument values of a tool call as plain strings. */
@@ -103,17 +115,11 @@ class GeminiLiveProtocol(
                 putJsonArray("tools") {
                     add(buildJsonObject {
                         putJsonArray("functionDeclarations") {
-                            PhoneActions.TOOLS.forEach { (name, description, hasName) ->
+                            PhoneActions.TOOLS.forEach { tool ->
                                 add(buildJsonObject {
-                                    put("name", name)
-                                    put("description", description)
-                                    if (hasName) putJsonObject("parameters") {
-                                        put("type", "OBJECT")
-                                        putJsonObject("properties") {
-                                            putJsonObject("name") { put("type", "STRING"); put("description", "App name") }
-                                        }
-                                        putJsonArray("required") { add(JsonPrimitive("name")) }
-                                    }
+                                    put("name", tool.name)
+                                    put("description", tool.description)
+                                    if (tool.params.isNotEmpty()) put("parameters", schema(tool, upper = true))
                                 })
                             }
                         }
@@ -218,18 +224,12 @@ class OpenAiRealtimeProtocol : LiveProtocol {
             putJsonObject("session") {
                 put("type", "realtime")
                 putJsonArray("tools") {
-                    PhoneActions.TOOLS.forEach { (name, description, hasName) ->
+                    PhoneActions.TOOLS.forEach { tool ->
                         add(buildJsonObject {
                             put("type", "function")
-                            put("name", name)
-                            put("description", description)
-                            putJsonObject("parameters") {
-                                put("type", "object")
-                                putJsonObject("properties") {
-                                    if (hasName) putJsonObject("name") { put("type", "string"); put("description", "App name") }
-                                }
-                                if (hasName) putJsonArray("required") { add(JsonPrimitive("name")) }
-                            }
+                            put("name", tool.name)
+                            put("description", tool.description)
+                            put("parameters", schema(tool, upper = false))
                         })
                     }
                 }

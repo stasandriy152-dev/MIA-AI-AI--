@@ -250,4 +250,18 @@
     <string name="phone_control_hint">Скажи «відкрий ютуб», «закрий це», «на головний екран». Знайди «Sofia AI» у списку й увімкни. Якщо перемикач сірий: Налаштування телефону → Додатки → Sofia AI → ⋮ → «Дозволити обмежені налаштування». Софія не читає твій екран.</string>
     <string name="phone_control_service_label">Sofia AI — керування голосом</string>
     <string name="phone_control_service_desc">Дозволяє Софії за твоїм голосовим проханням відкривати додатки, повертатися на головний екран, натискати «Назад» і показувати недавні додатки. Софія не читає вміст екрана й не збирає дані.</string>
+    <string name="wake_channel">Слово «Софіє»</string>
+    <string name="wake_notification">Скажи «Софіє», і я відповім</string>
+    <string name="wake_turn_off">Вимкнути</string>
+    <string name="wake_word">Відповідати на «Софіє»</string>
+    <string name="wake_word_hint">Скажи «Софіє» будь-коли, і вона відповість, навіть коли телефон у кишені. Слухає без інтернету, нікуди не надсилає звук, поки не почує ім\'я. Перший раз завантажить мовну модель (~75 МБ). Трохи витрачає батарею. Після перезавантаження телефона відкрий Софію один раз.</string>
+    <string name="wake_downloading" formatted="true">Завантажую модель голосу: %1$d%%</string>
+    <string name="wake_download_failed">Не вдалося завантажити модель. Перевір інтернет і спробуй ще.</string>
+    <string name="assistant_default">Софія як помічник телефону</string>
+    <string name="assistant_default_hint">Обери «Sofia AI» як «Цифровий помічник». Тоді довге натискання кнопки «Додому» (або бічної кнопки) одразу кличе Софію.</string>
+    <string name="assistant_default_button">Вибрати помічника</string>
+    <string name="calls_permission">Дзвінки та контакти</string>
+    <string name="calls_permission_on">Дозволено: «подзвони мамі», «напиши Олегу…»</string>
+    <string name="calls_permission_off">Не дозволено: Софія не зможе дзвонити контактам</string>
+    <string name="calls_permission_button">Дозволити дзвінки й контакти</string>
 </resources>
