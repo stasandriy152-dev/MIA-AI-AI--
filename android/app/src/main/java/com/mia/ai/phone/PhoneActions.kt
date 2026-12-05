@@ -164,6 +164,7 @@ class PhoneActions(private val context: Context) {
         const val TOOL_NAVIGATE = "navigate_to"
         /** Handled by the call itself: ends the voice conversation. */
         const val TOOL_END_CALL = "end_conversation"
+        const val TOOL_SLEEP = "sleep_mode"
 
         private const val ASK_ACCESSIBILITY =
             "Tell the user to turn on phone control: Sofia AI settings → Voice → Phone control → Turn on (Accessibility)."
@@ -196,7 +197,8 @@ class PhoneActions(private val context: Context) {
                 ToolParam("seconds", "integer", "Length in seconds"), ToolParam("label", "string", "Optional label", required = false))),
             ToolSpec(TOOL_SEARCH, "Open a Google search on the phone's screen (for things the user wants to see, like news, weather, prices).", listOf(ToolParam("query", "string", "Search query"))),
             ToolSpec(TOOL_NAVIGATE, "Start navigation in the maps app to a place or address.", listOf(ToolParam("destination", "string", "Place or address"))),
-            ToolSpec(TOOL_END_CALL, "End this voice conversation when the user says goodbye or asks you to stop listening (say a short goodbye first)."),
+            ToolSpec(TOOL_END_CALL, "End this voice conversation when the user says goodbye (say a short goodbye first), or right away without a word when they tell you to be quiet (\"помовч\", \"замовкни\", \"тихо\")."),
+            ToolSpec(TOOL_SLEEP, "Sleep mode: end the conversation and stop reacting to your name until the user says \"Соню, прокинься\". Use when the user says \"спи\", \"не слухай мене\", \"не турбуй\", \"відпочинь\". Say one short line first, e.g. \"Добре, сплю. Скажи «Соню, прокинься»\"."),
         )
     }
 }

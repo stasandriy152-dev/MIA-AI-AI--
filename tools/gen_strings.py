@@ -275,6 +275,7 @@ S = {
 'my_voice_record': ('Записати мій голос', 'Record my voice', 'Записать мой голос'),
 'my_voice_again': ('Записати ще раз', 'Record again', 'Записать ещё раз'),
 'my_voice_forget': ('Вимкнути', 'Turn off', 'Выключить'),
+'wake_notification_asleep': ('Сплю. Скажи «Соню, прокинься», щоб розбудити', 'Sleeping. Say "Sonya, wake up" to wake me', 'Сплю. Скажи «Соня, проснись», чтобы разбудить'),
 }
 
 def esc(v):

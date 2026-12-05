@@ -56,6 +56,7 @@ class WakeWordService : Service() {
             return START_NOT_STICKY
         }
         if (!startInForeground()) { stopSelf(); return START_NOT_STICKY }
+        if (intent?.action == ACTION_REFRESH) return START_STICKY
         running = true
         if (model == null) scope.launch { loadAndListen() }
         if (watcher == null) watcher = scope.launch { watchCalls() }
@@ -76,7 +77,7 @@ class WakeWordService : Service() {
         val n = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(R.string.mia_name))
-            .setContentText(getString(R.string.wake_notification))
+            .setContentText(getString(if (isAsleep(this)) R.string.wake_notification_asleep else R.string.wake_notification))
             .setOngoing(true)
             .setContentIntent(open)
             .addAction(0, getString(R.string.wake_turn_off), stop)
@@ -163,7 +164,19 @@ class WakeWordService : Service() {
             if (sim < p.threshold) return
         }
         val cmd = quickCommand(json)
-        if (cmd != null && runQuick(cmd)) {
+        // Sleep mode: Sofia hears only "Соню, прокинься" (or "Соню, слухай").
+        if (isAsleep(this)) {
+            if (cmd == QuickCommand.WAKE) { setAsleep(this, false); beep(android.media.ToneGenerator.TONE_PROP_BEEP2); lastTrigger = now }
+            return
+        }
+        if (cmd == QuickCommand.SLEEP) {
+            cancelPending()
+            setAsleep(this, true)
+            beep(android.media.ToneGenerator.TONE_PROP_NACK)
+            lastTrigger = now
+            return
+        }
+        if ((cmd == QuickCommand.HOME || cmd == QuickCommand.BACK) && runQuick(cmd)) {
             cancelPending()
             lastTrigger = now
             return
@@ -195,12 +208,14 @@ class WakeWordService : Service() {
             else android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME
         )
         Log.i(TAG, "quick command $cmd: $ok")
-        if (ok) runCatching {
-            val tone = android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 60)
-            tone.startTone(android.media.ToneGenerator.TONE_PROP_ACK, 150)
-            main.postDelayed({ tone.release() }, 400)
-        }
+        if (ok) beep(android.media.ToneGenerator.TONE_PROP_ACK)
         return ok
+    }
+
+    private fun beep(tone: Int) = runCatching {
+        val g = android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 60)
+        g.startTone(tone, 200)
+        main.postDelayed({ g.release() }, 500)
     }
 
     override fun onDestroy() {
@@ -216,7 +231,7 @@ class WakeWordService : Service() {
     }
 
     /** What a quick command said after the name does. */
-    enum class QuickCommand { HOME, BACK }
+    enum class QuickCommand { HOME, BACK, SLEEP, WAKE }
 
     companion object {
         private const val TAG = "WakeWord"
@@ -233,11 +248,34 @@ class WakeWordService : Service() {
         /** Words for "close the app / go home" and "back" said right after her name. */
         private val HOME_WORDS = listOf("закрий", "закрити", "вийди", "вийти", "додому", "згорни", "зверни", "виходь", "головний", "головну")
         private val BACK_WORDS = listOf("назад")
+        /** "Соню, спи / не слухай / помовч" → sleep mode; "Соню, прокинься / слухай" → back. */
+        private val SLEEP_WORDS = listOf("спи", "засинай", "поспи", "відпочинь", "помовч", "замовкни", "мовчи", "відпочивай")
+        private val WAKE_WORDS = listOf("прокинься", "прокидайся", "вставай", "слухай", "повернись")
+        private const val ACTION_REFRESH = "com.mia.ai.REFRESH_WAKE_WORD"
+        private const val PREFS = "wake_word"
+
+        @Volatile private var asleepCache: Boolean? = null
+        val asleep: Boolean get() = asleepCache ?: false
+
+        fun isAsleep(context: Context): Boolean =
+            asleepCache ?: context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("asleep", false).also { asleepCache = it }
+
+        /** Sleep mode on/off; the notification shows it. */
+        fun setAsleep(context: Context, value: Boolean) {
+            asleepCache = value
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("asleep", value).apply()
+            if (running) runCatching {
+                ContextCompat.startForegroundService(context, Intent(context, WakeWordService::class.java).setAction(ACTION_REFRESH))
+            }
+        }
 
         /** "соню закрий" → HOME, "софіє назад" → BACK, anything else → null (a voice call). */
         fun quickCommand(voskJson: String): QuickCommand? {
             val words = voskJson.substringAfter(':', "").lowercase().split(Regex("[^\\p{L}]+"))
+            val notListen = words.zipWithNext().any { (a, b) -> a == "не" && b in setOf("слухай", "слухати") }
             return when {
+                notListen || words.any { it in SLEEP_WORDS } -> QuickCommand.SLEEP
+                words.any { it in WAKE_WORDS } -> QuickCommand.WAKE
                 words.any { it in HOME_WORDS } -> QuickCommand.HOME
                 words.any { it in BACK_WORDS } -> QuickCommand.BACK
                 else -> null
@@ -249,7 +287,7 @@ class WakeWordService : Service() {
             if (vocabulary == null) return null
             val known = WAKE_FORMS.filter { it in vocabulary }.distinct()
             if (known.isEmpty()) return null
-            val commands = (HOME_WORDS + BACK_WORDS).filter { it in vocabulary }
+            val commands = (HOME_WORDS + BACK_WORDS + SLEEP_WORDS + WAKE_WORDS + "не").filter { it in vocabulary }
             return (known + commands + "[unk]").joinToString(",", "[", "]") { "\"$it\"" }
         }
 

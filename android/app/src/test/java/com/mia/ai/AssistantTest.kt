@@ -27,6 +27,11 @@ class AssistantTest {
         assertEquals(WakeWordService.QuickCommand.HOME, WakeWordService.quickCommand("""{"text" : "соню на головний екран"}"""))
         assertEquals(WakeWordService.QuickCommand.BACK, WakeWordService.quickCommand("""{"text" : "соня назад"}"""))
         assertEquals(null, WakeWordService.quickCommand("""{"partial" : "соню"}"""))
+        assertEquals(WakeWordService.QuickCommand.SLEEP, WakeWordService.quickCommand("""{"text" : "соню не слухай"}"""))
+        assertEquals(WakeWordService.QuickCommand.SLEEP, WakeWordService.quickCommand("""{"text" : "соню спи"}"""))
+        assertEquals(WakeWordService.QuickCommand.SLEEP, WakeWordService.quickCommand("""{"text" : "соню помовч"}"""))
+        assertEquals(WakeWordService.QuickCommand.WAKE, WakeWordService.quickCommand("""{"text" : "соню прокинься"}"""))
+        assertEquals(WakeWordService.QuickCommand.WAKE, WakeWordService.quickCommand("""{"text" : "соню слухай"}"""))
         assertEquals(null, WakeWordService.quickCommand("""{"text" : "соню відкрий ютуб"}"""))
     }
 
