@@ -250,4 +250,18 @@
     <string name="phone_control_hint">Скажи «открой ютуб», «закрой это», «на главный экран». Найди «Sofia AI» в списке и включи. Если переключатель серый: Настройки телефона → Приложения → Sofia AI → ⋮ → «Разрешить ограниченные настройки». София не читает твой экран.</string>
     <string name="phone_control_service_label">Sofia AI — управление голосом</string>
     <string name="phone_control_service_desc">Позволяет Софии по твоей голосовой просьбе открывать приложения, возвращаться на главный экран, нажимать «Назад» и показывать недавние приложения. София не читает экран и не собирает данные.</string>
+    <string name="wake_channel">Слово «София»</string>
+    <string name="wake_notification">Скажи «София», и я отвечу</string>
+    <string name="wake_turn_off">Выключить</string>
+    <string name="wake_word">Отвечать на «София»</string>
+    <string name="wake_word_hint">Скажи «София» в любой момент, и она ответит. Слушает без интернета, никуда не отправляет звук, пока не услышит имя. В первый раз скачает модель (~75 МБ). Немного тратит батарею. После перезагрузки телефона открой Софию один раз.</string>
+    <string name="wake_downloading" formatted="true">Загружаю модель голоса: %1$d%%</string>
+    <string name="wake_download_failed">Не удалось загрузить модель. Проверь интернет и попробуй ещё.</string>
+    <string name="assistant_default">София как помощник телефона</string>
+    <string name="assistant_default_hint">Выбери «Sofia AI» как «Цифровой помощник». Тогда долгое нажатие «Домой» (или боковой кнопки) сразу зовёт Софию.</string>
+    <string name="assistant_default_button">Выбрать помощника</string>
+    <string name="calls_permission">Звонки и контакты</string>
+    <string name="calls_permission_on">Разрешено: «позвони маме», «напиши Олегу…»</string>
+    <string name="calls_permission_off">Не разрешено: София не сможет звонить контактам</string>
+    <string name="calls_permission_button">Разрешить звонки и контакты</string>
 </resources>

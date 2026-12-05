@@ -41,6 +41,8 @@ data class AppSettings(
     val geminiVoice: String = "Sulafat",
     val liveVoice: String = "marin",
     val liveEconomy: Boolean = false,
+    /** Listen for "Софіє" in the background (offline model, foreground service). */
+    val wakeWord: Boolean = false,
     // Memory
     val autoMemory: Boolean = true,
     val autoSummaries: Boolean = true,

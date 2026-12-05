@@ -19,3 +19,8 @@
 -dontwarn io.github.sceneview.**
 -dontwarn com.github.kittinunf.**
 -dontwarn com.google.ar.**
+# Vosk / JNA (native callbacks, reflection)
+-keep class com.sun.jna.** { *; }
+-keep class org.vosk.** { *; }
+-dontwarn java.awt.**
+-dontwarn com.sun.jna.**

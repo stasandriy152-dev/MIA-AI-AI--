@@ -17,6 +17,9 @@ coroutines = "1.9.0"
 junit = "4.13.2"
 # SceneView 2.3.0 = Filament 1.56, Kotlin 2.0.21, Compose UI 1.7.x (newer SceneView needs Kotlin 2.1+/Compose 1.8+)
 sceneview = "2.3.0"
+# Offline wake word "Софіє" (Vosk speech recognition, Apache 2.0)
+vosk = "0.3.75"
+jna = "5.18.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }

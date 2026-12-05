@@ -250,4 +250,18 @@
     <string name="phone_control_hint">Say \"open YouTube\", \"close this\", \"go home\". Find \"Sofia AI\" in the list and turn it on. If the switch is grey: phone Settings → Apps → Sofia AI → ⋮ → \"Allow restricted settings\". Sofia doesn\'t read your screen.</string>
     <string name="phone_control_service_label">Sofia AI — voice control</string>
     <string name="phone_control_service_desc">Lets Sofia open apps, go to the home screen, press Back and show recent apps when you ask by voice. Sofia does not read the screen or collect data.</string>
+    <string name="wake_channel">Wake word \"Sofia\"</string>
+    <string name="wake_notification">Say \"Sofia\" and I\'ll answer</string>
+    <string name="wake_turn_off">Turn off</string>
+    <string name="wake_word">Answer to \"Sofia\"</string>
+    <string name="wake_word_hint">Say \"Sofia\" any time and she answers. Listens offline; no audio is sent anywhere until she hears her name. Downloads a speech model (~75 MB) the first time. Uses some battery. After a phone restart, open Sofia once.</string>
+    <string name="wake_downloading" formatted="true">Downloading the voice model: %1$d%%</string>
+    <string name="wake_download_failed">Couldn\'t download the model. Check the internet and try again.</string>
+    <string name="assistant_default">Sofia as the phone\'s assistant</string>
+    <string name="assistant_default_hint">Pick \"Sofia AI\" as the digital assistant app. Then a long press on Home (or the side key) calls Sofia.</string>
+    <string name="assistant_default_button">Choose assistant</string>
+    <string name="calls_permission">Calls and contacts</string>
+    <string name="calls_permission_on">Allowed: \"call mom\", \"text Oleg…\"</string>
+    <string name="calls_permission_off">Not allowed: Sofia can\'t call your contacts</string>
+    <string name="calls_permission_button">Allow calls and contacts</string>
 </resources>

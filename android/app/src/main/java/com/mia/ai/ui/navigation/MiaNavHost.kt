@@ -30,9 +30,12 @@ object Routes {
 }
 
 @Composable
-fun MiaNavHost(openChatRequest: Int, navController: NavHostController = rememberNavController()) {
+fun MiaNavHost(openChatRequest: Int, openVoiceRequest: Int = 0, navController: NavHostController = rememberNavController()) {
     LaunchedEffect(openChatRequest) {
         if (openChatRequest > 0) navController.navigate(Routes.chat()) { launchSingleTop = true }
+    }
+    LaunchedEffect(openVoiceRequest) {
+        if (openVoiceRequest > 0) navController.navigate(Routes.VOICE) { launchSingleTop = true }
     }
     NavHost(
         navController = navController,

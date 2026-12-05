@@ -75,6 +75,32 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
         }
     }
 
+    /** Wake word model download: null = idle, 0..1 = downloading, -1 = failed. */
+    private val _wakeDownload = MutableStateFlow<Float?>(null)
+    val wakeDownload: StateFlow<Float?> = _wakeDownload.asStateFlow()
+
+    /** Turns the "Софіє" wake word on (downloading the offline model the first time) or off. */
+    fun setWakeWord(on: Boolean) {
+        val ctx = c.appContext
+        if (!on) {
+            com.mia.ai.assistant.WakeWordService.stop(ctx)
+            update { it.copy(wakeWord = false) }
+            return
+        }
+        viewModelScope.launch {
+            if (!com.mia.ai.assistant.WakeModel.isReady(ctx)) {
+                _wakeDownload.value = 0f
+                val ok = runCatching {
+                    com.mia.ai.assistant.WakeModel.download(ctx, c.httpClient) { _wakeDownload.value = it }
+                }.isSuccess
+                if (!ok) { _wakeDownload.value = -1f; return@launch }
+            }
+            _wakeDownload.value = null
+            c.settings.update { it.copy(wakeWord = true) }
+            com.mia.ai.assistant.WakeWordService.start(ctx)
+        }
+    }
+
     fun loadVoices(language: String) {
         c.tts.androidVoices(language) { _voices.value = it }
     }
