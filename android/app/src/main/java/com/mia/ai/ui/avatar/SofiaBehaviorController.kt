@@ -223,13 +223,17 @@ class SofiaBehaviorController(
     private fun cooled(clip: SofiaClip, seconds: Float) = time - (lastPlayed[clip] ?: -1000f) >= seconds
 
     companion object {
+        // Plain character classes only: Android's ICU regex rejects some JVM-only flags such as (?U),
+        // and \w / \b are ASCII-only on the JVM. Input is lower-cased instead of using IGNORE_CASE.
+        private const val NOT_LETTER = "(?![\\p{L}\\p{N}])"
         private val greeting = Regex(
-            "(?U)^\\s*(привіт\\w*|привет\\w*|вітаю|здрастуй\\w*|здравствуй\\w*|добр(ий|ого|ое|ый)\\s+(ранку|ранок|день|дня|вечір|вечора|вечер|утро)\\w*|доброго\\s+\\w+|hi|hello|hey|hiya|good\\s+(morning|afternoon|evening)|хай|хей|салют|йо)\\b",
-            RegexOption.IGNORE_CASE,
+            "^\\s*(привіт\\p{L}*|привет\\p{L}*|вітаю|здрастуй\\p{L}*|здравствуй\\p{L}*|" +
+                "добр(ий|ого|ое|ый)\\s+(ранку|ранок|день|дня|вечір|вечора|вечер|утро)|доброго\\s+\\p{L}+|" +
+                "hi|hello|hey|hiya|good\\s+(morning|afternoon|evening)|хай|хей|салют|йо)" + NOT_LETTER,
         )
-        private val laughter = Regex("(?U)(х[аеі]){2,}|ха-ха|хі-хі|lol|haha|😂|🤣|😆|😄", RegexOption.IGNORE_CASE)
+        private val laughter = Regex("(х[аеі]){2,}|ха-ха|хі-хі|lol|haha|😂|🤣|😆|😄")
 
-        fun isGreeting(text: String) = greeting.containsMatchIn(text.trim().take(40))
-        fun laughs(text: String) = laughter.containsMatchIn(text.take(120))
+        fun isGreeting(text: String) = greeting.containsMatchIn(text.trim().take(40).lowercase())
+        fun laughs(text: String) = laughter.containsMatchIn(text.take(120).lowercase())
     }
 }
