@@ -17,6 +17,8 @@ import kotlin.math.sqrt
 object Voiceprint {
     private const val URL = "https://alphacephei.com/vosk/models/vosk-model-spk-0.4.zip"
     const val SAMPLES = 4
+    private const val MIN_BAR = 0.2f
+    private const val MAX_BAR = 0.4f
 
     fun spkDir(context: Context) = File(context.filesDir, "vosk-spk")
     private fun spkMarker(context: Context) = File(spkDir(context), ".ready")
@@ -35,7 +37,8 @@ object Voiceprint {
     fun load(context: Context): Print? = runCatching {
         if (!isSpkReady(context)) return null
         val lines = file(context).takeIf { it.exists() }?.readLines() ?: return null
-        Print(lines[1].split(',').map { it.toFloat() }.toFloatArray(), lines[0].toFloat())
+        // Voiceprints saved by the first version had a bar that was too strict: cap it.
+        Print(lines[1].split(',').map { it.toFloat() }.toFloatArray(), lines[0].toFloat().coerceIn(MIN_BAR, MAX_BAR))
     }.getOrNull()
 
     fun save(context: Context, print: Print) {
@@ -50,7 +53,9 @@ object Voiceprint {
         val mean = FloatArray(n) { i -> samples.sumOf { it[i].toDouble() }.toFloat() / samples.size }
         val own = samples.map { cosine(it, mean) }
         // A new attempt by the owner is usually a bit less alike than the recordings that formed the mean.
-        val threshold = ((own.minOrNull() ?: 0.6f) - 0.12f).coerceIn(0.35f, 0.65f)
+        // A wake word ("Соню", ~0.5 s) carries far less voice than the recorded phrases, so its vector
+        // is much noisier: keep the bar low and only turn away clearly different voices.
+        val threshold = ((own.minOrNull() ?: 0.6f) - 0.3f).coerceIn(MIN_BAR, MAX_BAR)
         return Print(mean, threshold)
     }
 

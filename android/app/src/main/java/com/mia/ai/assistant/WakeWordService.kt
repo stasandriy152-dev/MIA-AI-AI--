@@ -165,10 +165,13 @@ class WakeWordService : Service() {
         print?.let { p ->
             // The voice is known only at the end of a phrase: wait for it, then check it is the owner.
             if (!final) return
+            // Too short to tell the voice (no vector): let it through rather than ignore the owner.
             val v = Voiceprint.parseSpk(json)
-            val sim = v?.let { Voiceprint.cosine(p.vector, it) } ?: 0f
-            Log.i(TAG, "voice similarity %.2f (needs %.2f)".format(sim, p.threshold))
-            if (sim < p.threshold) return
+            if (v != null) {
+                val sim = Voiceprint.cosine(p.vector, v)
+                Log.i(TAG, "voice similarity %.2f (needs %.2f)".format(sim, p.threshold))
+                if (sim < p.threshold) return
+            } else Log.i(TAG, "no voice vector, accepting")
         }
         val cmd = quickCommand(json)
         // Sleep mode: Sofia hears only "Соню, прокинься" (or "Соню, слухай").
