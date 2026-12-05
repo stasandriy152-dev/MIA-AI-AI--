@@ -23,7 +23,7 @@ class LiveProtocolTest {
         assertEquals("Sulafat", voice)
         assertTrue(setup.toString().contains("Ти Софія"))
         assertEquals("h1", setup["sessionResumption"]!!.jsonObject["handle"]!!.jsonPrimitive.content)
-        assertTrue(setup.containsKey("inputAudioTranscription"))
+        assertTrue(setup["inputAudioTranscription"].toString().contains("uk-UA"))
         assertTrue(setup.containsKey("outputAudioTranscription"))
     }
 

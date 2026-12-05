@@ -83,6 +83,8 @@ class GeminiLiveProtocol(
     private val voice: String,
     private val instructions: String,
     private val resumeHandle: String?,
+    /** BCP-47 language the user speaks (from the app language): keeps Ukrainian from being heard as Russian/Polish. */
+    private val languageTag: String = "uk-UA",
 ) : LiveProtocol {
     override val micRate = 16_000
 
@@ -125,7 +127,9 @@ class GeminiLiveProtocol(
                         }
                     })
                 }
-                putJsonObject("inputAudioTranscription") {}
+                putJsonObject("inputAudioTranscription") {
+                    putJsonArray("languageCodes") { add(JsonPrimitive(languageTag)) }
+                }
                 putJsonObject("outputAudioTranscription") {}
                 putJsonObject("contextWindowCompression") { putJsonObject("slidingWindow") {} }
                 putJsonObject("sessionResumption") { if (resumeHandle != null) put("handle", resumeHandle) }
