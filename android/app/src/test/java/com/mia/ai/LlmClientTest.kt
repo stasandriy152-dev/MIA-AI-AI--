@@ -78,6 +78,15 @@ class LlmClientTest {
         }
     }
 
+    @Test fun insufficientQuotaMapsToNoCredit() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(429).setBody("{\"error\":{\"message\":\"You exceeded your current quota, please check your plan and billing details.\",\"type\":\"insufficient_quota\",\"code\":\"insufficient_quota\"}}"))
+        try {
+            client.streamChat(msgs).toList(); fail("expected exception")
+        } catch (e: LlmException) {
+            assertEquals(ErrorKind.NO_CREDIT, e.kind)
+        }
+    }
+
     @Test fun listsModels() = runBlocking {
         server.enqueue(MockResponse().setBody("{\"object\":\"list\",\"data\":[{\"id\":\"gpt-4o-mini\"},{\"id\":\"gpt-4o\"}]}"))
         assertEquals(listOf("gpt-4o-mini", "gpt-4o"), client.listModels())

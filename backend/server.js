@@ -167,6 +167,12 @@ function createServer(cfg, { fetchImpl = globalThis.fetch, logger = console } = 
       return apiError(res, 502, 'AI provider is unreachable', 'upstream_error');
     }
     logger.log(`[chat] model=${model} stream=${!!payload.stream} status=${upstream.status} ${Date.now() - started}ms`);
+    if (!upstream.ok) {
+      // Log only the provider's error code (e.g. insufficient_quota), never message contents.
+      let code = null;
+      try { const j = await upstream.clone().json(); code = j?.error?.code || j?.error?.type; } catch { /* not JSON */ }
+      logger.error(`[chat] provider error status=${upstream.status} code=${code || 'unknown'}`);
+    }
     await pipeUpstream(upstream, res, payload.stream ? 'text/event-stream' : 'application/json');
   }
 

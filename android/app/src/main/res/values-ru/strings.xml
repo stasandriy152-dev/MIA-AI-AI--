@@ -67,6 +67,7 @@
     <string name="err_not_configured">API не настроен. Открой Настройки → Подключение AI.</string>
     <string name="err_no_model">В прямом режиме нужно указать модель</string>
     <string name="err_auth">Неверный токен доступа или ключ API</string>
+    <string name="err_no_credit">На счёте OpenAI нет средств. Пополни баланс: platform.openai.com → Billing</string>
     <string name="err_rate_limit">Слишком много запросов. Подожди немного</string>
     <string name="err_network">Нет соединения с сервером</string>
     <string name="err_server">Ошибка сервера AI</string>

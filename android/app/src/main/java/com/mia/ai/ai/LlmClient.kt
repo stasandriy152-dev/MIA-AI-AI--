@@ -53,7 +53,7 @@ private data class ModelsResponse(val data: List<ModelInfo> = emptyList()) {
     @Serializable data class ModelInfo(val id: String)
 }
 
-enum class ErrorKind { NOT_CONFIGURED, NO_MODEL, AUTH, RATE_LIMIT, NETWORK, SERVER, BAD_REQUEST, OTHER }
+enum class ErrorKind { NOT_CONFIGURED, NO_MODEL, AUTH, NO_CREDIT, RATE_LIMIT, NETWORK, SERVER, BAD_REQUEST, OTHER }
 
 class LlmException(val kind: ErrorKind, message: String, val code: Int = 0) : Exception(message)
 
@@ -203,7 +203,8 @@ class LlmClient(private val http: OkHttpClient, private val connection: suspend 
         }.getOrNull() ?: body.take(200).ifBlank { "HTTP ${resp.code}" }
         val kind = when (resp.code) {
             401, 403 -> ErrorKind.AUTH
-            429 -> ErrorKind.RATE_LIMIT
+            // OpenAI answers 429 with code "insufficient_quota" when the account has no paid credit.
+            429 -> if (body.contains("insufficient_quota") || body.contains("billing")) ErrorKind.NO_CREDIT else ErrorKind.RATE_LIMIT
             400, 404, 422 -> ErrorKind.BAD_REQUEST
             in 500..599 -> ErrorKind.SERVER
             else -> ErrorKind.OTHER
