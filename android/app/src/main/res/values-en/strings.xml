@@ -192,4 +192,9 @@
     <string name="model_missing_text">Put sofia.glb into app/src/main/assets/models/ and rebuild the app. Chat, voice and memory work without the model.</string>
     <string name="model_loading">Loading 3D model…</string>
     <string name="model_error" formatted="true">Couldn\'t load the 3D model: %1$s</string>
+    <string name="framing_portrait">Face</string>
+    <string name="framing_half">Waist up</string>
+    <string name="framing_full">Full body</string>
+    <string name="avatar_change_view">Change camera view</string>
+    <string name="avatar_gestures_hint">Swipe to turn Sofia, pinch to zoom, double-tap to reset</string>
 </resources>

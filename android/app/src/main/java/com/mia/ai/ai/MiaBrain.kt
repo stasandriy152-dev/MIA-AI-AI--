@@ -52,17 +52,31 @@ class MiaBrain(
     /** Saves the user's message and streams Sofia's reply. */
     fun send(conversationId: Long, text: String, source: String = Sources.CHAT): Flow<BrainEvent> = flow {
         chat.addMessage(conversationId, Roles.USER, text.trim(), source = source)
+        ConversationCues.emit(Cue.UserMessage(text.trim()))
         emitAll(reply(conversationId, source))
     }
 
     /** Generates a reply to the current history (used for "retry" after an error). */
     fun reply(conversationId: Long, source: String = Sources.CHAT): Flow<BrainEvent> = flow {
+        ConversationCues.emit(Cue.ReplyStarted)
+        var finished = false
+        try {
+            replyInner(conversationId, source) { e ->
+                if (e is BrainEvent.Done) { finished = true; ConversationCues.emit(Cue.ReplyDone(e.text, e.mood)) }
+                emit(e)
+            }
+        } finally {
+            if (!finished) ConversationCues.emit(Cue.ReplyEnded)
+        }
+    }
+
+    private suspend fun replyInner(conversationId: Long, source: String, emit: suspend (BrainEvent) -> Unit) {
         emit(BrainEvent.Thinking)
         val s = settings.current()
         val messages = try {
             buildMessages(s, conversationId)
         } catch (e: Exception) {
-            emit(BrainEvent.Failed(LlmException(ErrorKind.OTHER, e.message ?: "Error"))); return@flow
+            emit(BrainEvent.Failed(LlmException(ErrorKind.OTHER, e.message ?: "Error"))); return
         }
         val raw = StringBuilder()
         var failure: LlmException? = null
@@ -87,12 +101,12 @@ class MiaBrain(
         } catch (e: Exception) {
             failure = LlmException(ErrorKind.OTHER, e.message ?: e.javaClass.simpleName)
         }
-        failure?.let { emit(BrainEvent.Failed(it)); return@flow }
+        failure?.let { emit(BrainEvent.Failed(it)); return }
 
         val parsed = MoodParser.parse(raw.toString())
         val finalText = parsed.text.trim()
         if (finalText.isEmpty()) {
-            emit(BrainEvent.Failed(LlmException(ErrorKind.SERVER, "AI returned an empty reply"))); return@flow
+            emit(BrainEvent.Failed(LlmException(ErrorKind.SERVER, "AI returned an empty reply"))); return
         }
         val mood = parsed.mood ?: Mood.NEUTRAL
         _mood.value = mood

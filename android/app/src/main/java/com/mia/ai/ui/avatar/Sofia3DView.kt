@@ -2,13 +2,21 @@ package com.mia.ai.ui.avatar
 
 import android.content.Context
 import android.util.Log
+import android.view.GestureDetector
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CenterFocusWeak
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -28,15 +37,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.google.android.filament.Skybox
+import com.google.android.filament.View
 import com.mia.ai.R
 import com.mia.ai.ai.Mood
 import com.mia.ai.ui.theme.LocalMiaPalette
 import com.mia.ai.voice.LipFrame
 import io.github.sceneview.Scene
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Rotation
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.node.ModelNode
@@ -46,6 +60,7 @@ import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberNodes
+import io.github.sceneview.rememberView
 import kotlinx.coroutines.CancellationException
 
 /** Asset path of Sofia's 3D model (app/src/main/assets/models/sofia.glb). */
@@ -61,19 +76,25 @@ private sealed interface LoadState {
 }
 
 /**
- * Sofia's realistic 3D avatar (SceneView / Filament). If the GLB is not bundled, shows an honest
- * "model not added" panel with a voice-reactive ring instead of an empty space or a fake picture.
+ * Sofia3DView: Sofia's realistic 3D character (SceneView / Filament) driven by [AvatarRig].
+ * If the GLB is not bundled, shows an honest "model not added" panel with a voice-reactive ring instead
+ * of an empty space or a fake picture.
+ *
+ * Touch: swipe sideways turns Sofia, pinch zooms, double tap resets, single tap calls [onTap]; the chip in
+ * the corner switches the camera between face, waist-up and full body.
  *
  * @param lipSync current mouth state from [com.mia.ai.voice.TtsManager.lipFrame]; read every frame.
  */
 @Composable
-fun SofiaAvatar(
+fun Sofia3DView(
     mood: Mood,
     speaking: Boolean,
     lipSync: () -> LipFrame,
     modifier: Modifier = Modifier,
     listening: Boolean = false,
     thinking: Boolean = false,
+    initialFraming: Framing = Framing.HALF,
+    onTap: (() -> Unit)? = null,
     glowColor: Color = LocalMiaPalette.current.glow,
 ) {
     val context = LocalContext.current
@@ -82,8 +103,11 @@ fun SofiaAvatar(
         ModelMissing(speaking, listening, lipSync, glowColor, modifier)
         return
     }
-    SofiaScene(mood, speaking, listening, thinking, lipSync, glowColor, modifier)
+    SofiaScene(mood, speaking, listening, thinking, lipSync, glowColor, initialFraming, onTap, modifier)
 }
+
+/** Sofia waves hello once per app launch, the first time she appears. */
+private var greetedThisProcess = false
 
 @Composable
 private fun SofiaScene(
@@ -93,16 +117,38 @@ private fun SofiaScene(
     thinking: Boolean,
     lipSync: () -> LipFrame,
     glowColor: Color,
+    initialFraming: Framing,
+    onTap: (() -> Unit)?,
     modifier: Modifier,
 ) {
     val p = LocalMiaPalette.current
+    val context = LocalContext.current
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
     val cameraNode = rememberCameraNode(engine)
     val childNodes = rememberNodes()
+    // Phone-friendly rendering: medium quality colour buffer and dynamic resolution, which lowers the internal
+    // resolution on weak GPUs to keep the frame rate smooth.
+    val view = rememberView(engine) {
+        SceneView.createView(engine).apply {
+            dynamicResolutionOptions = dynamicResolutionOptions.apply {
+                enabled = true
+                homogeneousScaling = true
+                minScale = 0.6f
+                quality = View.QualityLevel.MEDIUM
+            }
+        }
+    }
     var state by remember { mutableStateOf<LoadState>(LoadState.Loading) }
     var rig by remember { mutableStateOf<AvatarRig?>(null) }
+    var modelNode by remember { mutableStateOf<ModelNode?>(null) }
+
+    var framing by rememberSaveable { mutableStateOf(initialFraming) }
+    val zoom = remember { floatArrayOf(1f) }
+    val yaw = remember { floatArrayOf(0f) }
+    val reframe = remember { booleanArrayOf(true) }
+    LaunchedEffect(framing) { zoom[0] = 1f; reframe[0] = true }
 
     // Opaque scene: the background colour matches the app theme (a transparent SurfaceView would be
     // forced on top of the whole UI).
@@ -124,12 +170,17 @@ private fun SofiaScene(
                 ?: throw IllegalStateException("GLB could not be parsed")
             val node = ModelNode(modelInstance = instance, autoAnimate = false, scaleToUnits = null, centerOrigin = null)
             childNodes += node
-            val r = AvatarRig(engine, instance)
-            r.frameCamera(cameraNode)
+            modelNode = node
+            val r = AvatarRig(engine, instance, greetOnStart = !greetedThisProcess)
+            greetedThisProcess = true
+            reframe[0] = true
             rig = r
             state = LoadState.Ready
         } catch (e: CancellationException) {
             throw e
+        } catch (e: OutOfMemoryError) {
+            Log.e("SofiaAvatar", "model load: out of memory", e)
+            state = LoadState.Failed("out of memory")
         } catch (e: Throwable) {
             Log.e("SofiaAvatar", "model load failed", e)
             state = LoadState.Failed(e.message ?: e.javaClass.simpleName)
@@ -141,7 +192,31 @@ private fun SofiaScene(
     val currentListening by rememberUpdatedState(listening)
     val currentThinking by rememberUpdatedState(thinking)
     val currentLip by rememberUpdatedState(lipSync)
+    val currentOnTap by rememberUpdatedState(onTap)
     val lastFrame = remember { longArrayOf(0L) }
+    val pending = remember { floatArrayOf(0f) }
+
+    val gestures = remember(context) {
+        val tap = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent) = true
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean { currentOnTap?.invoke(); return true }
+            override fun onDoubleTap(e: MotionEvent): Boolean { zoom[0] = 1f; yaw[0] = 0f; reframe[0] = true; return true }
+            override fun onScroll(e1: MotionEvent?, e2: MotionEvent, dx: Float, dy: Float): Boolean {
+                if (e2.pointerCount > 1) return false
+                yaw[0] = (yaw[0] - dx * 0.35f).coerceIn(-170f, 170f)
+                reframe[0] = true
+                return true
+            }
+        })
+        val pinch = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(d: ScaleGestureDetector): Boolean {
+                zoom[0] = (zoom[0] * d.scaleFactor).coerceIn(AvatarRig.MIN_ZOOM, AvatarRig.MAX_ZOOM)
+                reframe[0] = true
+                return true
+            }
+        })
+        { e: MotionEvent -> pinch.onTouchEvent(e); if (!pinch.isInProgress) tap.onTouchEvent(e); true }
+    }
 
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Scene(
@@ -149,26 +224,62 @@ private fun SofiaScene(
             engine = engine,
             modelLoader = modelLoader,
             environmentLoader = environmentLoader,
+            view = view,
             isOpaque = true,
             environment = environment,
             cameraNode = cameraNode,
             childNodes = childNodes,
-            // Fixed portrait camera: no orbit/zoom gestures.
+            // Camera is placed by the rig; our own gestures turn the character and zoom.
             cameraManipulator = null as CameraGestureDetector.CameraManipulator?,
+            onGestureListener = null,
+            onTouchEvent = { e, _ -> gestures(e) },
             onFrame = { frameTimeNanos ->
                 val r = rig
                 if (r != null) {
+                    if (reframe[0]) {
+                        reframe[0] = false
+                        modelNode?.rotation = Rotation(0f, yaw[0], 0f)
+                        r.frameCamera(cameraNode, framing, zoom[0])
+                    }
                     val prev = lastFrame[0]
                     lastFrame[0] = frameTimeNanos
                     val dt = if (prev == 0L) 1f / 60f else ((frameTimeNanos - prev) / 1e9f).coerceIn(0f, 0.1f)
-                    try {
-                        r.update(dt, currentMood, currentLip(), currentSpeaking, currentListening, currentThinking)
-                    } catch (e: Exception) {
-                        Log.w("SofiaAvatar", "rig update failed: ${e.message}")
+                    // Animation runs at most ~60 Hz (high refresh screens don't double the CPU cost);
+                    // it is time-based, so it looks the same at any frame rate.
+                    pending[0] += dt
+                    if (pending[0] >= MIN_STEP) {
+                        val step = pending[0].coerceAtMost(0.1f)
+                        pending[0] = 0f
+                        try {
+                            r.update(step, currentMood, currentLip(), currentSpeaking, currentListening, currentThinking)
+                        } catch (e: Exception) {
+                            Log.w("SofiaAvatar", "rig update failed: ${e.message}")
+                        }
                     }
                 }
             },
         )
+        if (state == LoadState.Ready) {
+            AssistChip(
+                onClick = { framing = Framing.entries[(framing.ordinal + 1) % Framing.entries.size] },
+                label = {
+                    Text(
+                        stringResource(
+                            when (framing) {
+                                Framing.PORTRAIT -> R.string.framing_portrait
+                                Framing.HALF -> R.string.framing_half
+                                Framing.FULL -> R.string.framing_full
+                            }
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                },
+                leadingIcon = { Icon(Icons.Filled.CenterFocusWeak, stringResource(R.string.avatar_change_view), Modifier.size(16.dp)) },
+                colors = AssistChipDefaults.assistChipColors(containerColor = p.surfaceHigh.copy(alpha = 0.7f), labelColor = p.textSecondary, leadingIconContentColor = p.textSecondary),
+                border = null,
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).semantics { contentDescription = context.getString(R.string.avatar_gestures_hint) },
+            )
+        }
         when (val s = state) {
             LoadState.Loading -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 CircularProgressIndicator(color = glowColor)
@@ -190,6 +301,8 @@ private fun SofiaScene(
         }
     }
 }
+
+private const val MIN_STEP = 1f / 62f
 
 /**
  * Shown when sofia.glb is not in the APK. States it plainly and still reacts to the real voice:
