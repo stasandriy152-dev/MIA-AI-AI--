@@ -24,6 +24,14 @@ android {
     // Optional release signing from environment variables / gradle properties (never commit keys).
     val keystorePath = System.getenv("MIA_KEYSTORE") ?: (findProperty("MIA_KEYSTORE") as String?)
     signingConfigs {
+        // One fixed debug key (committed on purpose, it is not a secret): every CI build is signed the same
+        // way, so a new APK installs over the old one and keeps chats and memory.
+        getByName("debug") {
+            storeFile = file("sofia-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (keystorePath != null) {
             create("release") {
                 storeFile = file(keystorePath)

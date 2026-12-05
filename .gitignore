@@ -13,3 +13,4 @@ backend/node_modules/
 backend/.env
 # OS
 .DS_Store
+!android/app/sofia-debug.keystore
