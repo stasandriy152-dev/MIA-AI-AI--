@@ -204,7 +204,7 @@ class LlmClient(private val http: OkHttpClient, private val connection: suspend 
         val kind = when (resp.code) {
             401, 403 -> ErrorKind.AUTH
             // OpenAI answers 429 with code "insufficient_quota" when the account has no paid credit.
-            429 -> if (body.contains("insufficient_quota") || body.contains("billing")) ErrorKind.NO_CREDIT else ErrorKind.RATE_LIMIT
+            429 -> if (body.contains("insufficient_quota")) ErrorKind.NO_CREDIT else ErrorKind.RATE_LIMIT
             400, 404, 422 -> ErrorKind.BAD_REQUEST
             in 500..599 -> ErrorKind.SERVER
             else -> ErrorKind.OTHER

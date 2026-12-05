@@ -20,7 +20,7 @@
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/stasandriy152-dev/MIA-AI-AI--)
 
 1. Натисни кнопку вище й увійди в Render через GitHub.
-2. Встав свій ключ у поле `OPENAI_API_KEY` і натисни **Deploy Blueprint**.
+2. Встав безкоштовний ключ Gemini (aistudio.google.com → **Get API key**) у поле `GEMINI_API_KEY`, поле `OPENAI_API_KEY` можна лишити порожнім, і натисни **Deploy Blueprint**.
 3. Коли сервіс стане **Live**, скопіюй його адресу (`https://….onrender.com`).
 4. У сервісі відкрий **Environment** і скопіюй значення `APP_ACCESS_TOKEN`.
 5. У застосунку впиши адресу й токен і натисни «Зберегти та перевірити».
@@ -30,7 +30,7 @@
 ## Запуск
 
 ```bash
-cp .env.example .env      # заповни OPENAI_API_KEY та APP_ACCESS_TOKEN
+cp .env.example .env      # заповни GEMINI_API_KEY (або OPENAI_API_KEY) та APP_ACCESS_TOKEN
 npm start                 # або: docker compose up -d
 npm test                  # 11 автотестів
 ```

@@ -48,6 +48,40 @@ test('config validation reports missing secrets', () => {
   assert.strictEqual(readConfig({ OPENAI_API_KEY: 'x', APP_ACCESS_TOKEN: TOKEN }).problems.length, 0);
 });
 
+test('gemini key switches provider, model and tts', () => {
+  const { cfg, problems } = readConfig({ GEMINI_API_KEY: 'g-key', OPENAI_API_KEY: 'sk-x', DEFAULT_MODEL: 'gpt-4o-mini', APP_ACCESS_TOKEN: TOKEN });
+  assert.strictEqual(problems.length, 0);
+  assert.strictEqual(cfg.provider, 'gemini');
+  assert.strictEqual(cfg.apiKey, 'g-key');
+  assert.strictEqual(cfg.baseUrl, 'https://generativelanguage.googleapis.com/v1beta/openai');
+  assert.strictEqual(cfg.defaultModel, 'gemini-3.5-flash-lite');
+  assert.strictEqual(cfg.ttsEnabled, false);
+});
+
+test('gemini mode replaces openai model names', async (t) => {
+  let seen;
+  const upstream = http.createServer((req, res) => {
+    let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => {
+      seen = { url: req.url, auth: req.headers.authorization, body: JSON.parse(b) };
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'Привіт' } }] }));
+    });
+  });
+  await new Promise((r) => upstream.listen(0, '127.0.0.1', r));
+  const { cfg } = readConfig({ GEMINI_API_KEY: 'g-key', GEMINI_BASE_URL: `http://127.0.0.1:${upstream.address().port}/openai`, APP_ACCESS_TOKEN: TOKEN });
+  const app = createServer(cfg, { logger: { log() {}, error() {} } });
+  await new Promise((r) => app.listen(0, '127.0.0.1', r));
+  t.after(() => { app.close(); upstream.close(); });
+  const r = await fetch(`http://127.0.0.1:${app.address().port}/v1/chat/completions`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: 'привіт' }] }),
+  });
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(seen.url, '/openai/chat/completions');
+  assert.strictEqual(seen.auth, 'Bearer g-key');
+  assert.strictEqual(seen.body.model, 'gemini-3.5-flash-lite');
+});
+
 test('backend end-to-end', async (t) => {
   const up = await startUpstream();
   const app = await startApp(up.url, { ALLOWED_MODELS: 'gpt-4o-mini,gpt-4o' });
