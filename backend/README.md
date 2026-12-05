@@ -15,6 +15,18 @@
 білий список полів запиту, обмеження `max_tokens`, білий список моделей (`ALLOWED_MODELS`).
 Вміст повідомлень **не логується і не зберігається**.
 
+## Розгорнути на Render з телефона
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/stasandriy152-dev/MIA-AI-AI--)
+
+1. Натисни кнопку вище й увійди в Render через GitHub.
+2. Встав свій ключ у поле `OPENAI_API_KEY` і натисни **Deploy Blueprint**.
+3. Коли сервіс стане **Live**, скопіюй його адресу (`https://….onrender.com`).
+4. У сервісі відкрий **Environment** і скопіюй значення `APP_ACCESS_TOKEN`.
+5. У застосунку впиши адресу й токен і натисни «Зберегти та перевірити».
+
+Безкоштовний план «засинає» після 15 хв без запитів, тож перша відповідь після паузи може йти до хвилини.
+
 ## Запуск
 
 ```bash
