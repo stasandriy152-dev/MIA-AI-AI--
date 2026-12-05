@@ -250,6 +250,12 @@
     <string name="phone_control_hint">Say \"open YouTube\", \"close this\", \"go home\". Find \"Sofia AI\" in the list and turn it on. If the switch is grey: phone Settings → Apps → Sofia AI → ⋮ → \"Allow restricted settings\". Sofia doesn\'t read your screen.</string>
     <string name="phone_control_service_label">Sofia AI — voice control</string>
     <string name="phone_control_service_desc">Lets Sofia open apps, go to the home screen, press Back and show recent apps when you ask by voice. Sofia does not read the screen or collect data.</string>
+    <string name="wallpaper_label">Sofia</string>
+    <string name="wallpaper_description">3D Sofia on your home screen: breathes, moves, says hello. Tap to make her wave, double-tap for voice mode.</string>
+    <string name="wallpaper_title">Sofia on the home screen</string>
+    <string name="wallpaper_button">Set Sofia as wallpaper</string>
+    <string name="wallpaper_hint">Live wallpaper: tap an empty spot and Sofia waves, double-tap to talk. It stops completely while hidden, so it does not drain the battery.</string>
+    <string name="wallpaper_unavailable">This phone cannot open the live wallpaper picker</string>
     <string name="wake_channel">Wake word \"Sofia\"</string>
     <string name="wake_notification">Say \"Sofia\" and I\'ll answer</string>
     <string name="wake_turn_off">Turn off</string>
@@ -277,6 +283,14 @@
     <string name="my_voice_record">Record my voice</string>
     <string name="my_voice_again">Record again</string>
     <string name="my_voice_forget">Turn off</string>
+    <string name="wardrobe_title">Sofia\'s wardrobe</string>
+    <string name="wardrobe_hint">The dress colour changes in the app and on the live wallpaper.</string>
+    <string name="outfit_wine">Wine</string>
+    <string name="outfit_black">Black</string>
+    <string name="outfit_emerald">Emerald</string>
+    <string name="outfit_navy">Navy</string>
+    <string name="outfit_rose">Rose</string>
+    <string name="outfit_white">White</string>
     <string name="wake_notification_asleep">Sleeping. Say \"Sonya, wake up\" to wake me</string>
     <string name="wake_up_action">Wake up</string>
 </resources>

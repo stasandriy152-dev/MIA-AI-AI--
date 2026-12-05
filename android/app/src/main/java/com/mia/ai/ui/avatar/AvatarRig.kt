@@ -79,11 +79,16 @@ class AvatarRig(engine: Engine, private val instance: FilamentInstance, greetOnS
         Log.i("SofiaAvatar", summary)
     }
 
+    /** Camera placement computed by [cameraPose]: eye, target (world) and lens. */
+    class CameraPose(val eye: FloatArray, val target: FloatArray, val focal: Double, val near: Float, val far: Float)
+
     /**
-     * Places the camera. [zoom] > 1 moves closer. Uses the head bone if there is one; a model without a
-     * head bone may be a bust, so then the whole bounding box is framed.
+     * Computes the camera for [framing]. [zoom] > 1 moves closer; [lift] shifts the subject down in the frame
+     * by that fraction of her height (used by the wallpaper to leave room for the clock).
+     * Uses the head bone if there is one; a model without a head bone may be a bust, so then the whole
+     * bounding box is framed.
      */
-    fun frameCamera(camera: CameraNode, framing: Framing, zoom: Float) {
+    fun cameraPose(framing: Framing, zoom: Float, lift: Float = 0f): CameraPose {
         val box = asset.boundingBox
         val c = box.center
         val h = box.halfExtent
@@ -99,16 +104,28 @@ class AvatarRig(engine: Engine, private val instance: FilamentInstance, greetOnS
             Framing.FULL -> 1.12f * height to bottom + 0.5f * height
         }
         val focal = 50.0
-        camera.focalLength = focal
         val tanHalf = 12f / focal.toFloat() // 24 mm sensor height
         val distance = (visible / 2f) / tanHalf / zoom.coerceIn(MIN_ZOOM, MAX_ZOOM)
-        val target = floatArrayOf(headPos[0], targetY, headPos[2])
+        val target = floatArrayOf(headPos[0], targetY + lift * height, headPos[2])
         val eye = floatArrayOf(target[0], target[1] + 0.02f * height, headPos[2] + distance)
-        camera.near = max(0.01f, distance * 0.05f)
-        camera.far = distance * 20f + height * 4f
-        camera.lookAt(Float3(eye[0], eye[1], eye[2]), Float3(target[0], target[1], target[2]), Float3(0f, 1f, 0f))
-        cameraEye = eye
+        return CameraPose(eye, target, focal, max(0.01f, distance * 0.05f), distance * 20f + height * 4f)
     }
+
+    /** Places the SceneView camera (in-app view). */
+    fun frameCamera(camera: CameraNode, framing: Framing, zoom: Float) {
+        val pose = cameraPose(framing, zoom)
+        camera.focalLength = pose.focal
+        camera.near = pose.near
+        camera.far = pose.far
+        camera.lookAt(Float3(pose.eye[0], pose.eye[1], pose.eye[2]), Float3(pose.target[0], pose.target[1], pose.target[2]), Float3(0f, 1f, 0f))
+        setCameraEye(pose.eye)
+    }
+
+    /** Where the viewer is (world), for eye contact. Set it whenever the camera moves. */
+    fun setCameraEye(eye: FloatArray) { cameraEye = eye.copyOf() }
+
+    /** Starts a gesture right away (e.g. a wave when the wallpaper is tapped). */
+    fun playGesture(request: GestureRequest) = animation.play(request)
 
     /** One frame of animation. [dt] in seconds. */
     fun update(dt: Float, mood: Mood, lip: LipFrame, speaking: Boolean, listening: Boolean, thinking: Boolean) {

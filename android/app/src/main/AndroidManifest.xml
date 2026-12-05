@@ -38,6 +38,8 @@
         </intent>
     </queries>
 
+    <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
+
     <application
         android:name=".MiaApp"
         android:allowBackup="false"
@@ -137,6 +139,20 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/sofia_accessibility" />
+        </service>
+
+        <!-- Sofia as a 3D live wallpaper on the home screen. -->
+        <service
+            android:name=".wallpaper.SofiaWallpaperService"
+            android:exported="true"
+            android:label="@string/wallpaper_label"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/sofia_wallpaper" />
         </service>
 
         <!-- Stores the per-app language chosen in settings on Android 10–12. -->

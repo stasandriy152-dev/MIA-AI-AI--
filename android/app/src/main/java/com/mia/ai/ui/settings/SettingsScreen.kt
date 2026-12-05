@@ -453,6 +453,50 @@ private fun AppearanceSection(vm: SettingsViewModel, s: AppSettings) {
             listOf("uk" to "Українська", "en" to "English", "ru" to "Русский"),
             s.language,
         ) { vm.setLanguage(it) }
+        WardrobeRow()
+        WallpaperRow()
+    }
+}
+
+/** Sofia's wardrobe: pick the colour of her dress (applies in the app and on the live wallpaper). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WardrobeRow() {
+    val p = LocalMiaPalette.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var current by remember { mutableStateOf(com.mia.ai.ui.avatar.SofiaWardrobe.current(context)) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.wardrobe_title), color = p.textPrimary)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.mia.ai.ui.avatar.SofiaOutfit.entries.forEach { o ->
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.clickable { current = o; com.mia.ai.ui.avatar.SofiaWardrobe.set(context, o) },
+                ) {
+                    Box(
+                        Modifier.size(44.dp)
+                            .background(androidx.compose.ui.graphics.Color(o.swatch), CircleShape)
+                            .border(if (current == o) 3.dp else 1.dp, if (current == o) p.accent else p.textSecondary.copy(alpha = 0.3f), CircleShape)
+                    )
+                    Text(stringResource(o.label), style = MaterialTheme.typography.labelSmall, color = p.textSecondary)
+                }
+            }
+        }
+        Text(stringResource(R.string.wardrobe_hint), color = p.textSecondary, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** Sets Sofia as the live wallpaper of the home screen. */
+@Composable
+private fun WallpaperRow() {
+    val p = LocalMiaPalette.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.wallpaper_title), color = p.textPrimary)
+        OutlinedButton(onClick = { com.mia.ai.wallpaper.WallpaperSetup.open(context) }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.wallpaper_button))
+        }
+        Text(stringResource(R.string.wallpaper_hint), color = p.textSecondary, style = MaterialTheme.typography.bodySmall)
     }
 }
 
