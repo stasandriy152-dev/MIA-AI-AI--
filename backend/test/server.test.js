@@ -59,39 +59,65 @@ test('gemini key switches provider, model and tts', () => {
   assert.strictEqual(problems.length, 0);
   assert.strictEqual(cfg.provider, 'gemini');
   assert.strictEqual(cfg.apiKey, 'g-key');
-  assert.strictEqual(cfg.baseUrl, 'https://generativelanguage.googleapis.com/v1beta/openai');
+  assert.strictEqual(cfg.baseUrl, 'https://generativelanguage.googleapis.com/v1beta');
   assert.strictEqual(cfg.defaultModel, 'gemini-3.5-flash-lite');
   assert.strictEqual(cfg.ttsEnabled, false);
 });
 
-test('gemini mode replaces openai model names', async (t) => {
-  let seen;
+test('gemini native API: model mapping, x-goog-api-key, request and answer translation', async (t) => {
+  const seen = [];
   const upstream = http.createServer((req, res) => {
     let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => {
-      seen = { url: req.url, auth: req.headers.authorization, body: JSON.parse(b) };
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'Привіт' } }] }));
+      seen.push({ url: req.url, key: req.headers['x-goog-api-key'], auth: req.headers.authorization, body: JSON.parse(b) });
+      if (req.url.includes('streamGenerateContent')) {
+        res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+        res.write('data: ' + JSON.stringify({ candidates: [{ content: { role: 'model', parts: [{ text: 'При' }] } }] }) + '\r\n\r\n');
+        res.write('data: ' + JSON.stringify({ candidates: [{ content: { role: 'model', parts: [{ text: 'hmm', thought: true }, { text: 'віт!' }] }, finishReason: 'STOP' }] }) + '\r\n\r\n');
+        res.end();
+      } else {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ candidates: [{ content: { role: 'model', parts: [{ text: '{"ok":true}' }] }, finishReason: 'STOP' }] }));
+      }
     });
   });
   await new Promise((r) => upstream.listen(0, '127.0.0.1', r));
-  const { cfg } = readConfig({ GEMINI_API_KEY: 'g-key', GEMINI_BASE_URL: `http://127.0.0.1:${upstream.address().port}/openai`, APP_ACCESS_TOKEN: TOKEN });
+  const { cfg } = readConfig({ GEMINI_API_KEY: 'AQ.test-key', GEMINI_BASE_URL: `http://127.0.0.1:${upstream.address().port}/v1beta`, APP_ACCESS_TOKEN: TOKEN });
   const app = createServer(cfg, { logger: { log() {}, error() {} } });
   await new Promise((r) => app.listen(0, '127.0.0.1', r));
   t.after(() => { app.close(); upstream.close(); });
-  const r = await fetch(`http://127.0.0.1:${app.address().port}/v1/chat/completions`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TOKEN}` },
-    body: JSON.stringify({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: 'привіт' }] }),
+  const call = (body) => fetch(`http://127.0.0.1:${app.address().port}/v1/chat/completions`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(body),
   });
-  assert.strictEqual(r.status, 200);
-  assert.strictEqual(seen.url, '/openai/chat/completions');
-  assert.strictEqual(seen.auth, 'Bearer g-key');
-  assert.strictEqual(seen.body.model, 'gemini-3.5-flash-lite');
+  const messages = [{ role: 'system', content: 'Ти Софія' }, { role: 'user', content: 'привіт' }, { role: 'assistant', content: 'Привіт!' }, { role: 'user', content: 'як ти?' }];
+
+  const r1 = await call({ model: 'gpt-4o-mini', stream: true, temperature: 0.9, max_tokens: 500, messages });
+  assert.strictEqual(r1.status, 200);
+  const sse = await r1.text();
+  const deltas = sse.split('\n').filter((l) => l.startsWith('data: {')).map((l) => JSON.parse(l.slice(6)).choices[0]);
+  assert.strictEqual(deltas.map((d) => d.delta.content || '').join(''), 'Привіт!');
+  assert.strictEqual(deltas.at(-1).finish_reason, 'stop');
+  assert.ok(sse.trim().endsWith('data: [DONE]'));
+  const s1 = seen[0];
+  assert.strictEqual(s1.url, '/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse');
+  assert.strictEqual(s1.key, 'AQ.test-key');
+  assert.strictEqual(s1.auth, undefined);
+  assert.deepStrictEqual(s1.body.systemInstruction, { parts: [{ text: 'Ти Софія' }] });
+  assert.deepStrictEqual(s1.body.contents.map((c) => c.role), ['user', 'model', 'user']);
+  assert.strictEqual(s1.body.generationConfig.temperature, 0.9);
+  assert.strictEqual(s1.body.generationConfig.maxOutputTokens, 1524);
+
+  const r2 = await call({ messages, response_format: { type: 'json_object' } });
+  assert.strictEqual(r2.status, 200);
+  const j2 = await r2.json();
+  assert.strictEqual(j2.choices[0].message.content, '{"ok":true}');
+  assert.ok(seen[1].url.endsWith(':generateContent'));
+  assert.strictEqual(seen[1].body.generationConfig.responseMimeType, 'application/json');
 });
 
 test('invalid gemini key is reported as 401 and keys are trimmed', async (t) => {
   let auth;
   const upstream = http.createServer((req, res) => {
-    auth = req.headers.authorization;
+    auth = req.headers['x-goog-api-key'];
     req.resume(); req.on('end', () => {
       res.writeHead(400, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify([{ error: { code: 400, message: 'API key not valid. Please pass a valid API key.', status: 'INVALID_ARGUMENT', details: [{ reason: 'API_KEY_INVALID' }] } }]));
@@ -99,7 +125,7 @@ test('invalid gemini key is reported as 401 and keys are trimmed', async (t) => 
   });
   await new Promise((r) => upstream.listen(0, '127.0.0.1', r));
   const logs = [];
-  const { cfg } = readConfig({ GEMINI_API_KEY: '  g-key\n', GEMINI_BASE_URL: `http://127.0.0.1:${upstream.address().port}/openai`, APP_ACCESS_TOKEN: TOKEN });
+  const { cfg } = readConfig({ GEMINI_API_KEY: '  g-key\n', GEMINI_BASE_URL: `http://127.0.0.1:${upstream.address().port}/v1beta`, APP_ACCESS_TOKEN: TOKEN });
   const app = createServer(cfg, { logger: { log() {}, error(m) { logs.push(m); } } });
   await new Promise((r) => app.listen(0, '127.0.0.1', r));
   t.after(() => { app.close(); upstream.close(); });
@@ -107,7 +133,7 @@ test('invalid gemini key is reported as 401 and keys are trimmed', async (t) => 
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TOKEN}` },
     body: JSON.stringify({ stream: true, messages: [{ role: 'user', content: 'привіт' }] }),
   });
-  assert.strictEqual(auth, 'Bearer g-key');
+  assert.strictEqual(auth, 'g-key');
   assert.strictEqual(r.status, 401);
   assert.match((await r.json()).error.message, /gemini API key/);
   assert.ok(logs.some((l) => l.includes('reason=API_KEY_INVALID')));

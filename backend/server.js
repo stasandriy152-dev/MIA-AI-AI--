@@ -39,7 +39,7 @@ function readConfig(env = process.env) {
     provider: gemini ? 'gemini' : 'openai',
     apiKey: gemini ? env.GEMINI_API_KEY : (env.OPENAI_API_KEY || ''),
     baseUrl: gemini
-      ? (env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai').replace(/\/+$/, '')
+      ? (env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '')
       : (env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, ''),
     defaultModel: gemini ? (env.GEMINI_MODEL || 'gemini-3.5-flash-lite') : (env.DEFAULT_MODEL || 'gpt-4o-mini'),
     allowedModels: list(env.ALLOWED_MODELS),
@@ -132,6 +132,43 @@ function validateMessages(messages) {
   return null;
 }
 
+// ---------- Gemini native API ----------
+// New AI Studio keys ("AQ." prefix) work only with the native API and the x-goog-api-key header, not with the
+// OpenAI-compatible endpoint, so chat requests are translated here and answers translated back to OpenAI shape.
+function toGeminiRequest(p) {
+  const system = p.messages.filter((m) => m.role === 'system').map((m) => m.content).filter(Boolean).join('\n\n');
+  const contents = [];
+  for (const m of p.messages) {
+    if (m.role === 'system' || !m.content) continue;
+    const role = m.role === 'assistant' ? 'model' : 'user';
+    const last = contents[contents.length - 1];
+    if (last && last.role === role) last.parts[0].text += '\n\n' + m.content;
+    else contents.push({ role, parts: [{ text: m.content }] });
+  }
+  if (!contents.length) contents.push({ role: 'user', parts: [{ text: system || '...' }] });
+  // Gemini counts its hidden "thinking" toward maxOutputTokens; extra headroom keeps short replies from coming back empty.
+  const gc = { maxOutputTokens: p.max_tokens + 1024 };
+  if (typeof p.temperature === 'number') gc.temperature = p.temperature;
+  if (typeof p.top_p === 'number') gc.topP = p.top_p;
+  if (typeof p.presence_penalty === 'number') gc.presencePenalty = p.presence_penalty;
+  if (typeof p.frequency_penalty === 'number') gc.frequencyPenalty = p.frequency_penalty;
+  if (Number.isInteger(p.seed)) gc.seed = p.seed;
+  if (p.stop) gc.stopSequences = Array.isArray(p.stop) ? p.stop.slice(0, 5) : [String(p.stop)];
+  if (p.response_format && p.response_format.type === 'json_object') gc.responseMimeType = 'application/json';
+  const out = { contents, generationConfig: gc };
+  if (system) out.systemInstruction = { parts: [{ text: system }] };
+  return out;
+}
+function geminiText(chunk) {
+  const parts = chunk?.candidates?.[0]?.content?.parts || [];
+  return parts.filter((x) => typeof x.text === 'string' && !x.thought).map((x) => x.text).join('');
+}
+function geminiFinish(chunk) {
+  const r = chunk?.candidates?.[0]?.finishReason;
+  if (!r) return null;
+  return r === 'MAX_TOKENS' ? 'length' : (r === 'SAFETY' || r === 'PROHIBITED_CONTENT' || r === 'BLOCKLIST') ? 'content_filter' : 'stop';
+}
+
 // ---------- server ----------
 function createServer(cfg, { fetchImpl = globalThis.fetch, logger = console } = {}) {
   const allow = createRateLimiter(cfg.rateLimitPerMin);
@@ -196,6 +233,8 @@ function createServer(cfg, { fetchImpl = globalThis.fetch, logger = console } = 
     payload.model = model;
     payload.max_tokens = Math.min(Number(payload.max_tokens) || cfg.maxTokensCap, cfg.maxTokensCap);
 
+    if (cfg.provider === 'gemini') return chatViaGemini(payload, res);
+
     const started = Date.now();
     let upstream;
     try {
@@ -211,6 +250,67 @@ function createServer(cfg, { fetchImpl = globalThis.fetch, logger = console } = 
     logger.log(`[chat] model=${model} stream=${!!payload.stream} status=${upstream.status} ${Date.now() - started}ms`);
     if (!upstream.ok) return relayProviderError(upstream, res);
     await pipeUpstream(upstream, res, payload.stream ? 'text/event-stream' : 'application/json');
+  }
+
+  async function chatViaGemini(payload, res) {
+    const started = Date.now();
+    const action = payload.stream ? 'streamGenerateContent?alt=sse' : 'generateContent';
+    let upstream;
+    try {
+      upstream = await fetchImpl(`${cfg.baseUrl}/models/${encodeURIComponent(payload.model)}:${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.apiKey },
+        body: JSON.stringify(toGeminiRequest(payload)),
+      });
+    } catch (e) {
+      logger.error(`[chat] upstream unreachable: ${e.message}`);
+      return apiError(res, 502, 'AI provider is unreachable', 'upstream_error');
+    }
+    logger.log(`[chat] gemini model=${payload.model} stream=${!!payload.stream} status=${upstream.status} ${Date.now() - started}ms`);
+    if (!upstream.ok) return relayProviderError(upstream, res);
+    const id = 'chatcmpl-' + crypto.randomBytes(8).toString('hex');
+    const created = Math.floor(Date.now() / 1000);
+
+    if (!payload.stream) {
+      let j = {};
+      try { j = await upstream.json(); } catch { /* empty */ }
+      return sendJson(res, 200, {
+        id, object: 'chat.completion', created, model: payload.model,
+        choices: [{ index: 0, message: { role: 'assistant', content: geminiText(j) }, finish_reason: geminiFinish(j) || 'stop' }],
+      });
+    }
+
+    res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache' });
+    const send = (delta, finish = null) => res.write(`data: ${JSON.stringify({
+      id, object: 'chat.completion.chunk', created, model: payload.model,
+      choices: [{ index: 0, delta, finish_reason: finish }],
+    })}\n\n`);
+    send({ role: 'assistant', content: '' });
+    let buf = '';
+    let finish = null;
+    const handleLine = (line) => {
+      if (!line.startsWith('data:')) return;
+      let j;
+      try { j = JSON.parse(line.slice(5).trim()); } catch { return; }
+      const text = geminiText(j);
+      if (text) send({ content: text });
+      finish = geminiFinish(j) || finish;
+    };
+    try {
+      const decoder = new TextDecoder();
+      for await (const chunk of upstream.body) {
+        buf += decoder.decode(chunk, { stream: true });
+        let i;
+        while ((i = buf.indexOf('\n')) >= 0) { handleLine(buf.slice(0, i).replace(/\r$/, '')); buf = buf.slice(i + 1); }
+        if (res.destroyed) return;
+      }
+      if (buf.trim()) handleLine(buf.trim());
+      send({}, finish || 'stop');
+      res.end('data: [DONE]\n\n');
+    } catch (e) {
+      logger.error(`[chat] gemini stream broke: ${e.message}`);
+      res.destroy();
+    }
   }
 
   async function handleSpeech(req, res) {
