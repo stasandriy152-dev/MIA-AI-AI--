@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
     private var openChatRequest by mutableIntStateOf(0)
+    private var openVoiceRequest by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,7 +43,7 @@ class MainActivity : AppCompatActivity() {
             val settings: AppSettings? by container.settings.settings.collectAsStateWithLifecycle(initialValue = null)
             MiaTheme(settings?.theme ?: ThemeChoice.PURPLE_NIGHT) {
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    MiaNavHost(openChatRequest)
+                    MiaNavHost(openChatRequest, openVoiceRequest)
                 }
             }
         }
@@ -54,9 +55,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_VOICE, false) == true) {
+            intent.removeExtra(EXTRA_OPEN_VOICE)
+            openVoiceRequest++
+        }
         if (intent?.getBooleanExtra(NotificationHelper.EXTRA_OPEN_CHAT, false) == true) {
             intent.removeExtra(NotificationHelper.EXTRA_OPEN_CHAT)
             openChatRequest++
         }
+    }
+
+    companion object {
+        /** Opens the voice mode (used by the live wallpaper's double tap). */
+        const val EXTRA_OPEN_VOICE = "open_voice"
     }
 }

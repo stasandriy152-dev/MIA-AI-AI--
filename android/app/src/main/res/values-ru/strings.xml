@@ -250,4 +250,10 @@
     <string name="phone_control_hint">Скажи «открой ютуб», «закрой это», «на главный экран». Найди «Sofia AI» в списке и включи. Если переключатель серый: Настройки телефона → Приложения → Sofia AI → ⋮ → «Разрешить ограниченные настройки». София не читает твой экран.</string>
     <string name="phone_control_service_label">Sofia AI — управление голосом</string>
     <string name="phone_control_service_desc">Позволяет Софии по твоей голосовой просьбе открывать приложения, возвращаться на главный экран, нажимать «Назад» и показывать недавние приложения. София не читает экран и не собирает данные.</string>
+    <string name="wallpaper_label">София</string>
+    <string name="wallpaper_description">3D-София на главном экране: дышит, двигается, здоровается. Коснись — помашет, дважды — голосовой режим.</string>
+    <string name="wallpaper_title">София на главном экране</string>
+    <string name="wallpaper_button">Установить Софию на обои</string>
+    <string name="wallpaper_hint">Живые обои: коснись пустого места, и София помашет, коснись дважды, чтобы поговорить. Когда обоев не видно, они не работают и не тратят батарею.</string>
+    <string name="wallpaper_unavailable">На этом телефоне нельзя открыть выбор живых обоев</string>
 </resources>

@@ -250,4 +250,10 @@
     <string name="phone_control_hint">Say \"open YouTube\", \"close this\", \"go home\". Find \"Sofia AI\" in the list and turn it on. If the switch is grey: phone Settings → Apps → Sofia AI → ⋮ → \"Allow restricted settings\". Sofia doesn\'t read your screen.</string>
     <string name="phone_control_service_label">Sofia AI — voice control</string>
     <string name="phone_control_service_desc">Lets Sofia open apps, go to the home screen, press Back and show recent apps when you ask by voice. Sofia does not read the screen or collect data.</string>
+    <string name="wallpaper_label">Sofia</string>
+    <string name="wallpaper_description">3D Sofia on your home screen: breathes, moves, says hello. Tap to make her wave, double-tap for voice mode.</string>
+    <string name="wallpaper_title">Sofia on the home screen</string>
+    <string name="wallpaper_button">Set Sofia as wallpaper</string>
+    <string name="wallpaper_hint">Live wallpaper: tap an empty spot and Sofia waves, double-tap to talk. It stops completely while hidden, so it does not drain the battery.</string>
+    <string name="wallpaper_unavailable">This phone cannot open the live wallpaper picker</string>
 </resources>

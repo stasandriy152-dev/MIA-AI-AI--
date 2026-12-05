@@ -451,6 +451,21 @@ private fun AppearanceSection(vm: SettingsViewModel, s: AppSettings) {
             listOf("uk" to "Українська", "en" to "English", "ru" to "Русский"),
             s.language,
         ) { vm.setLanguage(it) }
+        WallpaperRow()
+    }
+}
+
+/** Sets Sofia as the live wallpaper of the home screen. */
+@Composable
+private fun WallpaperRow() {
+    val p = LocalMiaPalette.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.wallpaper_title), color = p.textPrimary)
+        OutlinedButton(onClick = { com.mia.ai.wallpaper.WallpaperSetup.open(context) }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.wallpaper_button))
+        }
+        Text(stringResource(R.string.wallpaper_hint), color = p.textSecondary, style = MaterialTheme.typography.bodySmall)
     }
 }
 
