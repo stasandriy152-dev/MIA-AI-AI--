@@ -128,15 +128,41 @@ class WakeWordService : Service() {
     }
 
     private val listener = object : RecognitionListener {
-        override fun onPartialResult(hypothesis: String?) = check(hypothesis)
-        override fun onResult(hypothesis: String?) = check(hypothesis)
+        override fun onPartialResult(hypothesis: String?) = check(hypothesis, final = false)
+        override fun onResult(hypothesis: String?) = check(hypothesis, final = true)
         override fun onFinalResult(hypothesis: String?) {}
         override fun onError(exception: Exception?) { Log.w(TAG, "recognizer: ${exception?.message}") }
         override fun onTimeout() {}
     }
 
-    private fun check(json: String?) {
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private var pendingCall: Runnable? = null
+
+    /**
+     * "Соню, закрий" / "Софіє, назад" are done right here on the phone, instantly and without internet.
+     * Only the name starts a voice call — after a short pause, in case a quick command follows it.
+     */
+    private fun check(json: String?, final: Boolean) {
         if (json == null || !isWakeWord(json)) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastTrigger < 4000) return
+        val cmd = quickCommand(json)
+        if (cmd != null && runQuick(cmd)) {
+            cancelPending()
+            lastTrigger = now
+            return
+        }
+        if (final) startCall()
+        else if (pendingCall == null) pendingCall = Runnable { pendingCall = null; startCall() }.also { main.postDelayed(it, 1100) }
+    }
+
+    private fun cancelPending() {
+        pendingCall?.let { main.removeCallbacks(it) }
+        pendingCall = null
+    }
+
+    private fun startCall() {
+        cancelPending()
         val now = SystemClock.elapsedRealtime()
         if (now - lastTrigger < 4000) return
         lastTrigger = now
@@ -145,8 +171,25 @@ class WakeWordService : Service() {
         (application as MiaApp).container.live.start(autoEnd = true)
     }
 
+    /** False when phone control is off: then Sofia answers by voice and explains how to turn it on. */
+    private fun runQuick(cmd: QuickCommand): Boolean {
+        val svc = com.mia.ai.phone.SofiaAccessibilityService.instance ?: return false
+        val ok = svc.performGlobalAction(
+            if (cmd == QuickCommand.BACK) android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK
+            else android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME
+        )
+        Log.i(TAG, "quick command $cmd: $ok")
+        if (ok) runCatching {
+            val tone = android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 60)
+            tone.startTone(android.media.ToneGenerator.TONE_PROP_ACK, 150)
+            main.postDelayed({ tone.release() }, 400)
+        }
+        return ok
+    }
+
     override fun onDestroy() {
         running = false
+        cancelPending()
         pauseListening()
         runCatching { model?.close() }
         model = null
@@ -166,12 +209,29 @@ class WakeWordService : Service() {
         /** Forms of her name that wake her: Софія / Софіє / Софійко, and the short Соня / Соню / Сонечко. */
         val WAKE_FORMS = listOf("софія", "софіє", "софію", "софійко", "софійка", "соня", "соню", "сонечко")
 
+        enum class QuickCommand { HOME, BACK }
+
+        /** Words for "close the app / go home" and "back" said right after her name. */
+        private val HOME_WORDS = listOf("закрий", "закрити", "вийди", "вийти", "додому", "згорни", "зверни", "виходь")
+        private val BACK_WORDS = listOf("назад")
+
+        /** "соню закрий" → HOME, "софіє назад" → BACK, anything else → null (a voice call). */
+        fun quickCommand(voskJson: String): QuickCommand? {
+            val words = voskJson.substringAfter(':', "").lowercase().split(Regex("[^\\p{L}]+"))
+            return when {
+                words.any { it in HOME_WORDS } -> QuickCommand.HOME
+                words.any { it in BACK_WORDS } -> QuickCommand.BACK
+                else -> null
+            }
+        }
+
         /** Vosk grammar of the wake forms the model knows, or null when it has no word list (free mode). */
         fun buildGrammar(vocabulary: Set<String>?): String? {
             if (vocabulary == null) return null
             val known = WAKE_FORMS.filter { it in vocabulary }.distinct()
             if (known.isEmpty()) return null
-            return (known + "[unk]").joinToString(",", "[", "]") { "\"$it\"" }
+            val commands = (HOME_WORDS + BACK_WORDS).filter { it in vocabulary }
+            return (known + commands + "[unk]").joinToString(",", "[", "]") { "\"$it\"" }
         }
 
         /** Sofia's name in a Vosk result like {"partial" : "привіт софіє"}. */
