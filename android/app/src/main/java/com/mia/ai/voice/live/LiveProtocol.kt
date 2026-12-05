@@ -1,6 +1,7 @@
 package com.mia.ai.voice.live
 
 import com.mia.ai.ai.LiveTicket
+import com.mia.ai.phone.PhoneActions
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -29,6 +30,8 @@ sealed interface LiveEvent {
     data class ResumeHandle(val handle: String) : LiveEvent
     data object GoAway : LiveEvent
     data class Error(val message: String) : LiveEvent
+    /** The model wants to run a phone action (open an app, go home...). */
+    data class ToolCall(val id: String, val name: String, val args: Map<String, String>) : LiveEvent
 }
 
 /** Everything that differs between Gemini Live and OpenAI Realtime: URLs and JSON message shapes. */
@@ -44,7 +47,13 @@ interface LiveProtocol {
     /** Messages that stop the reply in progress (the local audio is flushed separately). */
     fun interrupt(): List<String>
     fun parse(text: String): List<LiveEvent>
+    /** Answer to a [LiveEvent.ToolCall]. */
+    fun toolResult(id: String, name: String, result: String): List<String>
 }
+
+/** Argument values of a tool call as plain strings. */
+private fun argsOf(obj: JsonObject?): Map<String, String> =
+    obj?.mapValues { (_, v) -> (v as? JsonPrimitive)?.contentOrNull ?: v.toString() }.orEmpty()
 
 private val json = Json { ignoreUnknownKeys = true }
 private fun b64(pcm: ByteArray): String = java.util.Base64.getEncoder().encodeToString(pcm)
@@ -91,6 +100,25 @@ class GeminiLiveProtocol(
                         put("silenceDurationMs", 700)
                     }
                 }
+                putJsonArray("tools") {
+                    add(buildJsonObject {
+                        putJsonArray("functionDeclarations") {
+                            PhoneActions.TOOLS.forEach { (name, description, hasName) ->
+                                add(buildJsonObject {
+                                    put("name", name)
+                                    put("description", description)
+                                    if (hasName) putJsonObject("parameters") {
+                                        put("type", "OBJECT")
+                                        putJsonObject("properties") {
+                                            putJsonObject("name") { put("type", "STRING"); put("description", "App name") }
+                                        }
+                                        putJsonArray("required") { add(JsonPrimitive("name")) }
+                                    }
+                                })
+                            }
+                        }
+                    })
+                }
                 putJsonObject("inputAudioTranscription") {}
                 putJsonObject("outputAudioTranscription") {}
                 putJsonObject("contextWindowCompression") { putJsonObject("slidingWindow") {} }
@@ -135,10 +163,31 @@ class GeminiLiveProtocol(
             val handle = u.str("newHandle")
             if (resumable && !handle.isNullOrEmpty()) out += LiveEvent.ResumeHandle(handle)
         }
+        msg.obj("toolCall")?.let { tc ->
+            (tc["functionCalls"] as? JsonArray)?.forEach { fc ->
+                val f = fc as? JsonObject ?: return@forEach
+                val name = f.str("name") ?: return@forEach
+                out += LiveEvent.ToolCall(f.str("id") ?: name, name, argsOf(f.obj("args")))
+            }
+        }
         if (msg.containsKey("goAway")) out += LiveEvent.GoAway
         msg.obj("error")?.let { out += LiveEvent.Error(it.str("message") ?: "Gemini error") }
         return out
     }
+
+    override fun toolResult(id: String, name: String, result: String): List<String> = listOf(
+        buildJsonObject {
+            putJsonObject("toolResponse") {
+                putJsonArray("functionResponses") {
+                    add(buildJsonObject {
+                        put("id", id)
+                        put("name", name)
+                        putJsonObject("response") { put("result", result) }
+                    })
+                }
+            }
+        }.toString()
+    )
 }
 
 /**
@@ -146,12 +195,48 @@ class GeminiLiveProtocol(
  * transcription) is already configured by the backend when it minted the client secret.
  */
 class OpenAiRealtimeProtocol : LiveProtocol {
+    override fun toolResult(id: String, name: String, result: String): List<String> = listOf(
+        buildJsonObject {
+            put("type", "conversation.item.create")
+            putJsonObject("item") {
+                put("type", "function_call_output")
+                put("call_id", id)
+                put("output", result)
+            }
+        }.toString(),
+        buildJsonObject { put("type", "response.create") }.toString(),
+    )
+
     override val micRate = 24_000
 
     override fun request(ticket: LiveTicket): Request =
         Request.Builder().url(ticket.wsUrl).header("Authorization", "Bearer ${ticket.token}").build()
 
-    override fun openingMessages(): List<String> = emptyList()
+    override fun openingMessages(): List<String> = listOf(
+        buildJsonObject {
+            put("type", "session.update")
+            putJsonObject("session") {
+                put("type", "realtime")
+                putJsonArray("tools") {
+                    PhoneActions.TOOLS.forEach { (name, description, hasName) ->
+                        add(buildJsonObject {
+                            put("type", "function")
+                            put("name", name)
+                            put("description", description)
+                            putJsonObject("parameters") {
+                                put("type", "object")
+                                putJsonObject("properties") {
+                                    if (hasName) putJsonObject("name") { put("type", "string"); put("description", "App name") }
+                                }
+                                if (hasName) putJsonArray("required") { add(JsonPrimitive("name")) }
+                            }
+                        })
+                    }
+                }
+                put("tool_choice", "auto")
+            }
+        }.toString()
+    )
 
     override fun audio(pcm: ByteArray): String = buildJsonObject {
         put("type", "input_audio_buffer.append")
@@ -179,6 +264,10 @@ class OpenAiRealtimeProtocol : LiveProtocol {
             "response.output_audio_transcript.delta" -> msg.str("delta")?.let { listOf(LiveEvent.SofiaText(it)) }.orEmpty()
             "response.done" -> listOf(LiveEvent.TurnComplete)
             "error" -> listOf(LiveEvent.Error(msg.obj("error")?.str("message") ?: "OpenAI error"))
+            "response.function_call_arguments.done" -> {
+                val args = msg.str("arguments")?.let { runCatching { json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
+                listOf(LiveEvent.ToolCall(msg.str("call_id") ?: "", msg.str("name") ?: "", argsOf(args)))
+            }
             else -> emptyList()
         }
     }

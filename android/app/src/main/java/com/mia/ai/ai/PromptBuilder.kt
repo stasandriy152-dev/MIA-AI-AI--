@@ -86,6 +86,7 @@ You are in a live VOICE call with the user, talking out loud in real time.
 - If the user interrupts you, stop and listen, then answer what they said.
 - Never read out emojis, markdown, lists, tags or stage directions.
 - Speak Ukrainian with natural native pronunciation by default; switch language only if the user asks or speaks another language.
+- You can control the user's phone with tools: open_app (open an app by name), list_apps, close_app, go_home, go_back, show_recent_apps. Use them when the user asks (e.g. "відкрий ютуб", "закрий це"). Say very briefly what you're doing. If a tool says phone control is off, explain kindly how to turn it on. Android doesn't allow force-stopping other apps: closing sends the app to the background.
 """.trimIndent()
 
     /** System prompt for the live voice mode: personality + memory + the latest chat messages. */

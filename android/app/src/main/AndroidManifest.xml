@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Live voice: call audio mode, loudspeaker / headset routing. -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Live voice call keeps running in the background (with a notification) so Sofia can open/close apps. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <!-- Android 13+: requested only when the user enables reminders / initiatives. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
@@ -21,6 +24,11 @@
         </intent>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <!-- Sofia can open apps by name: she needs to see the apps on the home screen. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
         </intent>
     </queries>
 
@@ -48,6 +56,25 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".voice.live.LiveCallService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+
+        <!-- Optional phone control (home / back / recents, opening apps), turned on by the user. -->
+        <service
+            android:name=".phone.SofiaAccessibilityService"
+            android:exported="true"
+            android:label="@string/phone_control_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/sofia_accessibility" />
+        </service>
 
         <!-- Stores the per-app language chosen in settings on Android 10–12. -->
         <service

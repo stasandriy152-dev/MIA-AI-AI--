@@ -35,7 +35,7 @@
     <string name="speaking_tap_to_interrupt">Говорю… (коснись, чтобы прервать)</string>
     <string name="voice_tap_to_talk">Нажми на микрофон и говори</string>
     <string name="hands_free">Без рук</string>
-    <string name="voice_privacy_note">Микрофон работает только на этом экране и после нажатия кнопки</string>
+    <string name="voice_privacy_note">Микрофон работает только во время разговора. В других приложениях видно уведомление «София на связи»</string>
     <string name="chat_empty">Напиши Софии первое сообщение 💜</string>
     <string name="message_hint">Сообщение…</string>
     <string name="voice_input">Голосовой ввод</string>
@@ -241,4 +241,13 @@
     <string name="gemini_voice_choice">Голос Софии (Gemini)</string>
     <string name="gemini_voice_hint">Все эти голоса женские. Выбери самый естественный для тебя — действует со следующего разговора.</string>
     <string name="openai_voice_choice">Голос Софии (OpenAI)</string>
+    <string name="live_call_channel">Голосовой разговор с Софией</string>
+    <string name="live_call_notification">София на связи и слушает тебя</string>
+    <string name="phone_control">Управление телефоном</string>
+    <string name="phone_control_on">Включено: София может открывать и закрывать приложения</string>
+    <string name="phone_control_off">Выключено: София открывает приложения только пока её экран открыт</string>
+    <string name="phone_control_button">Включить в Специальных возможностях</string>
+    <string name="phone_control_hint">Скажи «открой ютуб», «закрой это», «на главный экран». Найди «Sofia AI» в списке и включи. Если переключатель серый: Настройки телефона → Приложения → Sofia AI → ⋮ → «Разрешить ограниченные настройки». София не читает твой экран.</string>
+    <string name="phone_control_service_label">Sofia AI — управление голосом</string>
+    <string name="phone_control_service_desc">Позволяет Софии по твоей голосовой просьбе открывать приложения, возвращаться на главный экран, нажимать «Назад» и показывать недавние приложения. София не читает экран и не собирает данные.</string>
 </resources>

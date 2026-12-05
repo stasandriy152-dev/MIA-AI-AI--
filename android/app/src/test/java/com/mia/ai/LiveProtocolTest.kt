@@ -62,4 +62,16 @@ class LiveProtocolTest {
         assertTrue(p.audio(byteArrayOf(1)).contains("input_audio_buffer.append"))
         assertTrue(p.interrupt().single().contains("response.cancel"))
     }
+
+    @Test
+    fun toolCallsRoundTrip() {
+        val calls = gemini.parse("""{"toolCall":{"functionCalls":[{"id":"c1","name":"open_app","args":{"name":"YouTube"}}]}}""")
+        assertEquals(listOf(LiveEvent.ToolCall("c1", "open_app", mapOf("name" to "YouTube"))), calls)
+        assertTrue(gemini.toolResult("c1", "open_app", "Opened YouTube.").single().contains("functionResponses"))
+        assertTrue(gemini.openingMessages().single().contains("functionDeclarations"))
+        val p = OpenAiRealtimeProtocol()
+        val oc = p.parse("""{"type":"response.function_call_arguments.done","call_id":"x","name":"go_home","arguments":"{}"}""")
+        assertEquals(listOf(LiveEvent.ToolCall("x", "go_home", emptyMap())), oc)
+        assertEquals(2, p.toolResult("x", "go_home", "ok").size)
+    }
 }
