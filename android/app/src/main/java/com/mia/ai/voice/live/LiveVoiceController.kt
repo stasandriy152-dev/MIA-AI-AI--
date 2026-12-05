@@ -238,7 +238,8 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
             )
         )
         val p: LiveProtocol = if (ticket.provider == "openai") OpenAiRealtimeProtocol()
-        else GeminiLiveProtocol(ticket.model, s.geminiVoice, instructions, resumeHandle)
+        else GeminiLiveProtocol(ticket.model, s.geminiVoice, instructions, resumeHandle,
+            com.mia.ai.voice.SpeechInput.languageTag(s.language))
         protocol = p
         _state.update { it.copy(provider = ticket.provider) }
 
