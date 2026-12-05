@@ -23,6 +23,9 @@ def main():
     ap.add_argument('--butt-amount', type=float, default=0.0)  # 0.12 = rear of the hips 12% flatter
     ap.add_argument('--butt-center', type=float, default=0.0)  # 0 = find the fullest point automatically
     ap.add_argument('--butt-width', type=float, default=0.07)
+    ap.add_argument('--hips-amount', type=float, default=0.0)  # 0.08 = hips 8% narrower at the sides
+    ap.add_argument('--hips-center', type=float, default=0.86)
+    ap.add_argument('--hips-width', type=float, default=0.06)
     ap.add_argument('--profile', action='store_true')
     o = ap.parse_args()
     j, binc = read_glb(o.src)
@@ -101,6 +104,15 @@ def main():
                 # and a touch narrower at the back
                 s_[behind, 0] = s_[behind, 0] * (1 - 0.3 * k[behind])
                 P[m] = s_; moved += int(m.sum())
+    if o.hips_amount:
+        for y in np.arange(o.hips_center - 3 * o.hips_width, o.hips_center + 3 * o.hips_width, step):
+            m = body & (P[:, 1] >= y) & (P[:, 1] < y + step) & (np.abs(P[:, 0]) < 0.3)
+            if m.sum() < 20: continue
+            s_ = P[m]
+            cx = (np.percentile(s_[:, 0], 2) + np.percentile(s_[:, 0], 98)) / 2
+            k = o.hips_amount * np.exp(-0.5 * ((s_[:, 1] - o.hips_center) / o.hips_width) ** 2)
+            s_[:, 0] = cx + (s_[:, 0] - cx) * (1 - k)
+            P[m] = s_; moved += int(m.sum())
     pa['min'] = P.min(0).tolist(); pa['max'] = P.max(0).tolist()
     raw = bytearray(blobs[pa['bufferView']]); off = pa.get('byteOffset', 0)
     raw[off:off + P.nbytes] = P.astype(np.float32).tobytes()
