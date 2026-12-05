@@ -116,9 +116,11 @@ fun VoiceScreen(onBack: () -> Unit) {
     }
 
     var pendingLive by remember { androidx.compose.runtime.mutableStateOf(false) }
+    var pendingWake by remember { androidx.compose.runtime.mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         when {
             !granted -> Toast.makeText(context, R.string.mic_permission_denied, Toast.LENGTH_LONG).show()
+            pendingWake -> { pendingWake = false; vm.enableWakeWord() }
             pendingLive -> vm.startLive()
             else -> vm.startListening()
         }
@@ -197,6 +199,28 @@ fun VoiceScreen(onBack: () -> Unit) {
                         label = { Text(stringResource(R.string.hands_free)) },
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = p.accent.copy(alpha = 0.25f), selectedLabelColor = p.textPrimary),
                     )
+                }
+            }
+
+            val settingsNow by vm.settings.collectAsStateWithLifecycle()
+            val wakeDownload by vm.wakeDownload.collectAsStateWithLifecycle()
+            if (isLive && !settingsNow.wakeWord && !live.inCall) {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(14.dp)).background(p.surfaceHigh).padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val d = wakeDownload
+                    Text(
+                        when {
+                            d == null -> stringResource(R.string.wake_tip)
+                            d < 0f -> stringResource(R.string.wake_download_failed)
+                            else -> stringResource(R.string.wake_downloading, (d * 100).toInt())
+                        },
+                        color = p.textPrimary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f),
+                    )
+                    if (d == null || d < 0f) TextButton(onClick = {
+                        if (hasMic()) vm.enableWakeWord() else { pendingWake = true; permission.launch(Manifest.permission.RECORD_AUDIO) }
+                    }) { Text(stringResource(R.string.wake_tip_on), color = p.accentSoft) }
                 }
             }
 

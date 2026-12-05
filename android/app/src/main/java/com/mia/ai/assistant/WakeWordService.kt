@@ -44,6 +44,7 @@ class WakeWordService : Service() {
     private var speech: SpeechService? = null
     private var watcher: Job? = null
     private var lastTrigger = 0L
+    private var grammar: String? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -89,6 +90,8 @@ class WakeWordService : Service() {
             LibVosk.setLogLevel(LogLevel.WARNINGS)
             if (!WakeModel.isReady(this)) { Log.w(TAG, "model not downloaded"); stopSelf(); return }
             model = Model(WakeModel.dir(this).absolutePath)
+            grammar = buildGrammar(WakeModel.vocabulary(this))
+            Log.i(TAG, "listening with ${if (grammar != null) "grammar $grammar" else "free speech"}")
             listen()
         } catch (e: Throwable) {
             Log.w(TAG, "wake word failed: ${e.message}")
@@ -102,7 +105,9 @@ class WakeWordService : Service() {
         if (speech != null) return
         if ((application as MiaApp).container.live.state.value.inCall) return
         try {
-            val rec = Recognizer(m, 16000f)
+            // Listening only for Sofia's name (plus "[unk]" for everything else) is far more reliable than
+            // free speech recognition with the tiny offline model; without a vocabulary list, free mode.
+            val rec = grammar?.let { g -> runCatching { Recognizer(m, 16000f, g) }.getOrNull() } ?: Recognizer(m, 16000f)
             speech = SpeechService(rec, 16000f).also { it.startListening(listener) }
         } catch (e: Throwable) {
             Log.w(TAG, "can't listen: ${e.message}")
@@ -158,18 +163,43 @@ class WakeWordService : Service() {
         @Volatile var running = false
             private set
 
-        /** "софія", "софіє", "софійко"... in a Vosk result like {"partial" : "привіт софіє"}. */
+        /** Forms of her name that wake her: Софія / Софіє / Софійко, and the short Соня / Соню / Сонечко. */
+        val WAKE_FORMS = listOf("софія", "софіє", "софію", "софійко", "софійка", "соня", "соню", "сонечко")
+
+        /** Vosk grammar of the wake forms the model knows, or null when it has no word list (free mode). */
+        fun buildGrammar(vocabulary: Set<String>?): String? {
+            if (vocabulary == null) return null
+            val known = WAKE_FORMS.filter { it in vocabulary }.distinct()
+            if (known.isEmpty()) return null
+            return (known + "[unk]").joinToString(",", "[", "]") { "\"$it\"" }
+        }
+
+        /** Sofia's name in a Vosk result like {"partial" : "привіт софіє"}. */
         fun isWakeWord(voskJson: String): Boolean {
             val text = voskJson.substringAfter(':', "").lowercase()
             return text.split(Regex("[^\\p{L}]+")).any { w ->
                 val n = AppMatcher.normalize(w)
                 // "софія", "софіє", "софійко" — but not "софі"/"софа"/"софу" (a sofa).
-                n.startsWith("софі") && n.length in 5..8
+                (n.startsWith("софі") && n.length in 5..8) ||
+                    // "соня", "соню", "сонечко" — but not "сон"/"сонце"/"сонний".
+                    n == "соня" || n == "соню" || n == "сонечко"
             }
         }
 
         fun start(context: Context) {
             runCatching { ContextCompat.startForegroundService(context, Intent(context, WakeWordService::class.java)) }
+        }
+
+        /** Asks once to let the wake word keep listening when the phone saves battery (Android would stop it). */
+        fun askBatteryExemption(context: Context) {
+            val pm = context.getSystemService(android.os.PowerManager::class.java) ?: return
+            if (pm.isIgnoringBatteryOptimizations(context.packageName)) return
+            runCatching {
+                context.startActivity(
+                    Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + context.packageName))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
         }
 
         fun stop(context: Context) {

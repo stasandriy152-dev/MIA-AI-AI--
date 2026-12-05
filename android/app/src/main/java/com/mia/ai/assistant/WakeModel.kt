@@ -62,5 +62,11 @@ object WakeModel {
         onProgress(1f)
     }
 
+    /** Words the model can recognise (graph/words.txt, "word id" per line), or null if it has no list. */
+    fun vocabulary(context: Context): Set<String>? {
+        val f = listOf("graph/words.txt", "words.txt").map { File(dir(context), it) }.firstOrNull { it.exists() } ?: return null
+        return runCatching { f.useLines { lines -> lines.map { it.substringBefore(' ').trim() }.filter { it.isNotEmpty() }.toHashSet() } }.getOrNull()
+    }
+
     fun delete(context: Context) { dir(context).deleteRecursively() }
 }
