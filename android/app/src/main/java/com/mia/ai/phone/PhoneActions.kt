@@ -132,8 +132,18 @@ class PhoneActions(private val context: Context) {
         }
 
     private fun global(action: Int, ok: String): String {
-        val service = SofiaAccessibilityService.instance ?: return "Not possible yet. $ASK_ACCESSIBILITY"
-        return if (service.performGlobalAction(action)) ok else "The phone refused this action."
+        val service = SofiaAccessibilityService.instance
+        if (service == null) {
+            // Without phone control the home screen can still be shown while Sofia herself is on screen.
+            if (action == AccessibilityService.GLOBAL_ACTION_HOME && appInForeground()) {
+                context.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return "$ok $NEEDS_ACCESSIBILITY_LATER"
+            }
+            return "Not possible yet. $ASK_ACCESSIBILITY"
+        }
+        // Some phones ignore the first request right after an app opened: try once more.
+        return if (service.performGlobalAction(action) || run { Thread.sleep(250); service.performGlobalAction(action) }) ok
+        else "The phone refused this action."
     }
 
     private fun appInForeground() =

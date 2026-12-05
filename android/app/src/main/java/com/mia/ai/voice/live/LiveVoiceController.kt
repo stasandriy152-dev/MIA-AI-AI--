@@ -260,7 +260,7 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
             _state.update { it.copy(status = LiveStatus.LISTENING, error = null) }
             if (!greeted && resumeHandle == null) {
                 greeted = true
-                p.greeting(GREETING).forEach { socket?.send(it) }
+                p.greeting(if (autoEnd) WAKE_GREETING else GREETING).forEach { socket?.send(it) }
                 awaitingReply = true
             }
             val ticker = scope.launch { while (isActive) { delay(100); events.trySend(Ticker) } }
@@ -521,6 +521,9 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
             com.mia.ai.phone.PhoneActions.TOOL_LIST_APPS,
         )
         private val MOUTH = arrayOf(Viseme.AA, Viseme.E, Viseme.O, Viseme.I, Viseme.AA, Viseme.U)
+        private const val WAKE_GREETING =
+            "[App event, not the user's words: the user just called you by name, maybe from another app. Answer with one or two words only, " +
+                "like \"Так?\" or \"Слухаю\", then listen. Don't mention this note.]"
         private const val GREETING =
             "[App event, not the user's words: the voice call has just started. Greet the user briefly and warmly in your own words, " +
                 "like picking up a call from someone close, and maybe ask one small question. Don't mention this note.]"

@@ -20,10 +20,19 @@ class AssistantTest {
         assertFalse(WakeWordService.isWakeWord("""{"text" : "[unk]"}"""))
     }
 
+    @Test fun quickCommandsAfterTheName() {
+        assertEquals(WakeWordService.QuickCommand.HOME, WakeWordService.quickCommand("""{"partial" : "соню закрий"}"""))
+        assertEquals(WakeWordService.QuickCommand.HOME, WakeWordService.quickCommand("""{"text" : "софіє вийди"}"""))
+        assertEquals(WakeWordService.QuickCommand.BACK, WakeWordService.quickCommand("""{"text" : "соня назад"}"""))
+        assertEquals(null, WakeWordService.quickCommand("""{"partial" : "соню"}"""))
+        assertEquals(null, WakeWordService.quickCommand("""{"text" : "соню відкрий ютуб"}"""))
+    }
+
     @Test fun wakeGrammarUsesOnlyKnownWords() {
         assertEquals(null, WakeWordService.buildGrammar(null))
         assertEquals(null, WakeWordService.buildGrammar(setOf("привіт")))
         assertEquals("[\"софія\",\"соня\",\"[unk]\"]", WakeWordService.buildGrammar(setOf("софія", "соня", "кіт")))
+        assertEquals("[\"соню\",\"закрий\",\"назад\",\"[unk]\"]", WakeWordService.buildGrammar(setOf("соню", "закрий", "назад")))
     }
 
     @Test fun contactNamesWithUkrainianEndings() {
