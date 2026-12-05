@@ -147,8 +147,9 @@ function createServer(cfg, { fetchImpl = globalThis.fetch, logger = console } = 
 
   function resolveModel(requested) {
     let model = (typeof requested === 'string' && requested.trim()) ? requested.trim() : cfg.defaultModel;
-    // The app may still ask for an OpenAI model name; Gemini only knows gemini-* models.
-    if (cfg.provider === 'gemini' && !model.startsWith('gemini')) model = cfg.defaultModel;
+    // With Gemini the server picks the model: names typed in the app are often outdated (gemini-2.5-flash is closed
+    // to new keys) or OpenAI ones. Only a model listed in ALLOWED_MODELS may override GEMINI_MODEL.
+    if (cfg.provider === 'gemini' && !cfg.allowedModels.includes(model)) model = cfg.defaultModel;
     if (cfg.allowedModels.length && !cfg.allowedModels.includes(model)) return { error: `Model "${model}" is not allowed on this server` };
     return { model };
   }

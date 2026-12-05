@@ -80,7 +80,7 @@ test('gemini mode replaces openai model names', async (t) => {
   t.after(() => { app.close(); upstream.close(); });
   const r = await fetch(`http://127.0.0.1:${app.address().port}/v1/chat/completions`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TOKEN}` },
-    body: JSON.stringify({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: 'привіт' }] }),
+    body: JSON.stringify({ model: 'gemini-2.5-flash', messages: [{ role: 'user', content: 'привіт' }] }),
   });
   assert.strictEqual(r.status, 200);
   assert.strictEqual(seen.url, '/openai/chat/completions');
