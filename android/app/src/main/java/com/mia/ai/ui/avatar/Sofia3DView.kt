@@ -42,9 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.google.android.filament.Colors
 import com.google.android.filament.Engine
-import com.google.android.filament.LightManager
 import com.google.android.filament.Skybox
 import com.google.android.filament.View
 import com.mia.ai.R
@@ -73,22 +71,11 @@ import kotlinx.coroutines.withContext
 /** Asset path of Sofia's 3D model (app/src/main/assets/models/sofia.glb). */
 const val SOFIA_MODEL_ASSET = "models/sofia.glb"
 
-/** Soft glowing backdrop + contact shadow under her feet (tools/avatar/make_stage.py). Optional. */
-const val SOFIA_STAGE_ASSET = "models/stage.glb"
-
 /**
- * Key light for Sofia: from the front, above and a little to her right (instead of the default light that
- * shines straight down and leaves her face dark). Slightly warm, so the skin looks alive. Filament allows
- * one directional light; the image based light fills the shadows.
+ * Key light for Sofia (see [SofiaLook]): warm, from the front-left above, casting soft shadows on the floor.
+ * Filament allows one directional light; two rim spot lights and the image based light do the rest.
  */
-fun sofiaKeyLight(engine: Engine): LightNode =
-    LightNode(engine, LightManager.Type.DIRECTIONAL) {
-        val c = Colors.cct(5600f)
-        color(c[0], c[1], c[2])
-        intensity(95_000f)
-        direction(-0.35f, -0.55f, -0.76f)
-        castShadows(false)
-    }
+fun sofiaKeyLight(engine: Engine): LightNode = LightNode(engine, builder = SofiaLook.keyLight())
 
 fun sofiaModelBundled(context: Context): Boolean =
     runCatching { context.assets.list("models")?.contains("sofia.glb") == true }.getOrDefault(false)
@@ -163,8 +150,12 @@ private fun SofiaScene(
                 minScale = 0.6f
                 quality = View.QualityLevel.MEDIUM
             }
+            SofiaLook.configureView(engine, this)
         }
     }
+    // Rim lights from behind: outline hair and shoulders against the room.
+    val rimLights = remember(engine) { SofiaLook.createRimLights(engine) }
+    DisposableEffect(rimLights) { onDispose { runCatching { SofiaLook.destroyLights(engine, rimLights) } } }
     var state by remember { mutableStateOf<LoadState>(LoadState.Loading) }
     var rig by remember { mutableStateOf<AvatarRig?>(null) }
     var modelNode by remember { mutableStateOf<ModelNode?>(null) }
@@ -175,17 +166,16 @@ private fun SofiaScene(
     val reframe = remember { booleanArrayOf(true) }
     LaunchedEffect(framing) { zoom[0] = 1f; reframe[0] = true }
 
-    // Opaque scene: the background colour matches the app theme (a transparent SurfaceView would be
-    // forced on top of the whole UI).
-    val bg = p.backgroundTop
-    val skybox = remember(engine, bg) {
-        // Filament expects linear colour values.
-        fun lin(c: Float) = Math.pow(c.toDouble(), 2.2).toFloat()
-        Skybox.Builder().color(lin(bg.red), lin(bg.green), lin(bg.blue), 1f).build(engine)
+    // Opaque scene (a transparent SurfaceView would be forced on top of the whole UI). The room picture
+    // fills the background; the skybox only shows at the far edges of very wide screens.
+    val skybox = remember(engine) {
+        val c = SofiaLook.SKY
+        Skybox.Builder().color(c[0], c[1], c[2], 1f).build(engine)
     }
     DisposableEffect(skybox) { onDispose { runCatching { engine.destroySkybox(skybox) } } }
     val baseEnvironment = rememberEnvironment(environmentLoader)
     val environment = remember(baseEnvironment, skybox) {
+        baseEnvironment.indirectLight?.intensity = SofiaLook.IBL_INTENSITY
         Environment(baseEnvironment.indirectLight, skybox, baseEnvironment.sphericalHarmonics)
     }
 
@@ -194,11 +184,15 @@ private fun SofiaScene(
             val instance = modelLoader.loadModelInstance(SOFIA_MODEL_ASSET)
                 ?: throw IllegalStateException("GLB could not be parsed")
             val node = ModelNode(modelInstance = instance, autoAnimate = false, scaleToUnits = null, centerOrigin = null)
-            // The stage does not turn with her (only her own node follows the swipe).
-            runCatching { modelLoader.loadModelInstance(SOFIA_STAGE_ASSET) }
-                .onFailure { Log.w("SofiaAvatar", "stage not loaded: ${it.message}") }
+            SofiaLook.setShadows(engine, instance.entities, cast = true, receive = true)
+            // The room does not turn with her (only her own node follows the swipe).
+            runCatching { modelLoader.loadModelInstance(SOFIA_ROOM_ASSET) }
+                .onFailure { Log.w("SofiaAvatar", "room not loaded: ${it.message}") }
                 .getOrNull()
-                ?.let { childNodes += ModelNode(modelInstance = it, autoAnimate = false, scaleToUnits = null, centerOrigin = null) }
+                ?.let {
+                    SofiaLook.setShadows(engine, it.entities, cast = false, receive = true)
+                    childNodes += ModelNode(modelInstance = it, autoAnimate = false, scaleToUnits = null, centerOrigin = null)
+                }
             childNodes += node
             modelNode = node
             val r = try {

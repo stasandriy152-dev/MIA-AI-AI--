@@ -12,11 +12,9 @@ import android.view.Choreographer
 import android.view.Surface
 import android.view.SurfaceHolder
 import com.google.android.filament.Camera
-import com.google.android.filament.Colors
 import com.google.android.filament.EntityManager
 import com.google.android.filament.Filament
 import com.google.android.filament.IndirectLight
-import com.google.android.filament.LightManager
 import com.google.android.filament.Renderer
 import com.google.android.filament.Scene
 import com.google.android.filament.Skybox
@@ -39,7 +37,8 @@ import com.mia.ai.ui.avatar.GesturePriority
 import com.mia.ai.ui.avatar.GestureRequest
 import com.mia.ai.ui.avatar.Mat4
 import com.mia.ai.ui.avatar.SOFIA_MODEL_ASSET
-import com.mia.ai.ui.avatar.SOFIA_STAGE_ASSET
+import com.mia.ai.ui.avatar.SOFIA_ROOM_ASSET
+import com.mia.ai.ui.avatar.SofiaLook
 import com.mia.ai.ui.avatar.OutfitApplier
 import com.mia.ai.ui.avatar.SofiaClip
 import com.mia.ai.ui.avatar.SofiaOutfit
@@ -74,6 +73,7 @@ class SofiaWallpaperService : WallpaperService() {
         private lateinit var camera: Camera
         private var cameraEntity = 0
         private var sunEntity = 0
+        private var rimLights = IntArray(0)
         private var indirectLight: IndirectLight? = null
         private var skybox: Skybox? = null
         private val uiHelper = UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK)
@@ -114,28 +114,27 @@ class SofiaWallpaperService : WallpaperService() {
                 dynamicResolutionOptions = dynamicResolutionOptions.apply {
                     enabled = true; homogeneousScaling = true; minScale = 0.6f; quality = View.QualityLevel.MEDIUM
                 }
-                setShadowingEnabled(false)
             }
+            SofiaLook.configureView(engine, view)
             cameraEntity = EntityManager.get().create()
             camera = engine.createCamera(cameraEntity).apply { setExposure(16f, 1f / 125f, 100f) }
             view.camera = camera
 
-            // Same lighting as in the app: neutral image-based light + a soft sun.
+            // Same "cosy room" lighting as in the app (SofiaLook): dim image-based fill, warm key light with
+            // soft shadows, two rim lights from behind.
             runCatching {
                 val ibl = readAsset("environments/neutral/neutral_ibl.ktx")
-                indirectLight = KTX1Loader.createIndirectLight(engine, ibl).also { scene.indirectLight = it }
+                indirectLight = KTX1Loader.createIndirectLight(engine, ibl).also {
+                    it.intensity = SofiaLook.IBL_INTENSITY
+                    scene.indirectLight = it
+                }
             }.onFailure { Log.w(TAG, "IBL missing: ${it.message}") }
             sunEntity = EntityManager.get().create()
-            // Key light from the front, above and a little to her right (same as sofiaKeyLight in the app).
-            val sun = Colors.cct(5600f)
-            LightManager.Builder(LightManager.Type.DIRECTIONAL)
-                .color(sun[0], sun[1], sun[2])
-                .intensity(95_000f)
-                .direction(-0.35f, -0.55f, -0.76f)
-                .castShadows(false)
-                .build(engine, sunEntity)
+            SofiaLook.keyLight().build(engine, sunEntity)
             scene.addEntity(sunEntity)
-            skybox = Skybox.Builder().color(BG[0], BG[1], BG[2], 1f).build(engine).also { scene.skybox = it }
+            rimLights = SofiaLook.createRimLights(engine).also { scene.addEntities(it) }
+            val sky = SofiaLook.SKY
+            skybox = Skybox.Builder().color(sky[0], sky[1], sky[2], 1f).build(engine).also { scene.skybox = it }
 
             uiHelper.renderCallback = object : UiHelper.RendererCallback {
                 override fun onNativeWindowChanged(surface: Surface) {
@@ -168,7 +167,7 @@ class SofiaWallpaperService : WallpaperService() {
                 val buffer = runCatching { readAsset(SOFIA_MODEL_ASSET) }.getOrElse {
                     Log.e(TAG, "sofia.glb missing", it); null
                 }
-                val stageBuffer = runCatching { readAsset(SOFIA_STAGE_ASSET) }.getOrNull()
+                val stageBuffer = runCatching { readAsset(SOFIA_ROOM_ASSET) }.getOrNull()
                 main.post {
                     if (destroyed || buffer == null) return@post
                     try {
@@ -178,19 +177,21 @@ class SofiaWallpaperService : WallpaperService() {
                         asset = a
                         val rl = ResourceLoader(engine, true).also { resourceLoader = it }
                         rl.asyncBeginLoad(a) // textures decode in the background; finished in doFrame
+                        SofiaLook.setShadows(engine, a.entities, cast = true, receive = true)
                         scene.addEntities(a.entities)
                     } catch (e: Throwable) {
                         Log.e(TAG, "wallpaper model load failed", e)
                     }
-                    // Glowing backdrop + shadow under her feet; tiny, loaded synchronously, never rotated.
+                    // The room (floor + blurred wall); tiny, loaded synchronously, never rotated.
                     runCatching {
                         val loader = assetLoader ?: return@runCatching
                         val st = stageBuffer?.let { loader.createAsset(it) } ?: return@runCatching
                         ResourceLoader(engine, true).also { stageLoader = it }.loadResources(st)
                         st.releaseSourceData()
+                        SofiaLook.setShadows(engine, st.entities, cast = false, receive = true)
                         scene.addEntities(st.entities)
                         stage = st
-                    }.onFailure { Log.w(TAG, "stage not loaded: ${it.message}") }
+                    }.onFailure { Log.w(TAG, "room not loaded: ${it.message}") }
                 }
             }
         }
@@ -344,6 +345,7 @@ class SofiaWallpaperService : WallpaperService() {
                 swapChain?.let { engine.destroySwapChain(it) }
                 indirectLight?.let { engine.destroyIndirectLight(it) }
                 skybox?.let { engine.destroySkybox(it) }
+                SofiaLook.destroyLights(engine, rimLights)
                 engine.destroyEntity(sunEntity)
                 engine.destroyCameraComponent(cameraEntity)
                 EntityManager.get().destroy(sunEntity)
@@ -362,7 +364,5 @@ class SofiaWallpaperService : WallpaperService() {
         private const val FRAME_NANOS = 1_000_000_000L / 30
         private const val DOUBLE_TAP_MS = 400L
         private const val GREET_AFTER_MS = 5 * 60 * 1000L
-        /** Background (linear RGB) matching the app's dark purple theme. */
-        private val BG = floatArrayOf(0.010f, 0.006f, 0.022f)
     }
 }
