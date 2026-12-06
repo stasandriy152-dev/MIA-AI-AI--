@@ -97,6 +97,7 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
     private var sessionReadyAt = 0L
     private var lastUserTextAt = 0L
     private var replyStarted = false
+    private var moodShown = false
 
     private object Ticker
 
@@ -167,6 +168,61 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
 
     fun clearError() = _state.update { it.copy(error = null) }
 
+    // ------------------------------------------------------------------ camera ("що ти бачиш?")
+
+    /** Camera Sofia is looking through during the call: null = off, true = front (selfie), false = back. */
+    private val _camera = MutableStateFlow<Boolean?>(null)
+    val camera: StateFlow<Boolean?> = _camera.asStateFlow()
+    @Volatile private var lastFrameAt = 0L
+
+    /** Turns the camera on or off from the voice screen's button. */
+    fun setCamera(front: Boolean?) {
+        _camera.value = if (_state.value.inCall) front else null
+        if (front != null && ready) {
+            protocol?.greeting(CAMERA_ON_NOTE)?.forEach { socket?.send(it) }
+        }
+    }
+
+    /** A camera picture from the voice screen; sent to the voice model at its own pace. */
+    fun sendFrame(jpeg: ByteArray) {
+        val p = protocol ?: return
+        if (!ready || _camera.value == null) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastFrameAt < p.frameIntervalMs) return
+        lastFrameAt = now
+        lastActivityAt = now
+        p.image(jpeg).forEach { socket?.send(it) }
+    }
+
+    /** The look_through_camera tool: shows the voice screen with the camera. */
+    private fun cameraTool(args: Map<String, String>): String {
+        val on = args["on"]?.trim()?.lowercase() != "false"
+        if (!on) { _camera.value = null; return "Camera is off." }
+        val front = args["front"]?.trim()?.lowercase() == "true"
+        _camera.value = front
+        lastFrameAt = 0L
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(c.appContext, android.Manifest.permission.CAMERA) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        val foreground = androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+        // The camera only works on Sofia's own screen: bring it to the front (without ending the call).
+        val open = android.content.Intent(c.appContext, com.mia.ai.MainActivity::class.java)
+            .putExtra(com.mia.ai.MainActivity.EXTRA_OPEN_VOICE, true)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val shown = runCatching {
+            val service = com.mia.ai.phone.SofiaAccessibilityService.instance
+            when {
+                service != null -> { service.startActivity(open); true }
+                foreground -> { c.appContext.startActivity(open); true }
+                else -> false
+            }
+        }.getOrDefault(false)
+        return when {
+            !shown -> "The camera works only on Sofia's screen. Ask the user to open Sofia AI (phone control is off, so you can't open it yourself)."
+            !granted -> "The camera is opening on Sofia's screen; the user must allow camera access first. Then pictures arrive: describe what you see."
+            else -> "Camera is on (${if (front) "front" else "back"}). Pictures arrive in a second: look and describe what you see, briefly and naturally."
+        }
+    }
+
     // ------------------------------------------------------------------ call loop
 
     private suspend fun runCall() {
@@ -212,6 +268,7 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
                 LiveCallService.stop(c.appContext)
                 finishTurn(interrupted = true)
                 _speaking.value = false
+                _camera.value = null
                 if (_state.value.status != LiveStatus.FAILED) _state.update { it.copy(status = LiveStatus.IDLE) }
             }
         }
@@ -320,6 +377,10 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
             is LiveEvent.SofiaText -> if (!dropReply) {
                 startReply()
                 sofiaBuf.append(e.text)
+                if (!moodShown && sofiaBuf.length > 25) {
+                    val m = com.mia.ai.skills.VoiceMood.detect(sofiaBuf.toString())
+                    if (m != com.mia.ai.ai.Mood.NEUTRAL) { moodShown = true; c.brain.setMood(m) }
+                }
                 sofiaLineId = upsertLine(sofiaLineId, fromUser = false, text = sofiaBuf.toString().trim(), done = false)
             }
             LiveEvent.Interrupted -> {
@@ -348,11 +409,15 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
                 Log.i(TAG, "tool call ${e.name}")
                 scope.launch {
                     val before = SystemClock.elapsedRealtime()
-                    var result = c.phone.execute(e.name, e.args)
+                    var result = when {
+                        e.name == com.mia.ai.skills.SofiaSkills.TOOL_CAMERA -> cameraTool(e.args)
+                        c.skills.handles(e.name) -> c.skills.execute(e.name, e.args)
+                        else -> c.phone.execute(e.name, e.args)
+                    }
                     // Another app (TikTok, YouTube, a phone call...) is now on screen and may play sound. Sofia
                     // stops listening right away, so she doesn't take that sound for the user talking to her,
                     // confirms in a few words and hangs up. "Софіє" (wake word) calls her back.
-                    val handOff = e.name !in STAY_TOOLS && c.phone.lastLaunchAt >= before
+                    val handOff = e.name !in STAY_TOOLS && e.name !in com.mia.ai.skills.SofiaSkills.STAY && c.phone.lastLaunchAt >= before
                     if (handOff) {
                         handingOff = true
                         audio?.micEnabled = false
@@ -426,12 +491,15 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
         sofiaBuf.setLength(0)
         val wasReply = replyStarted
         replyStarted = false
+        moodShown = false
         val text = if (interrupted && raw.isNotEmpty()) "$raw…" else raw
         if (sofiaLineId >= 0) upsertLine(sofiaLineId, false, text, done = true)
         sofiaLineId = -1
         if (text.isEmpty()) { if (wasReply) ConversationCues.emit(Cue.ReplyEnded); return }
         val id = conversationId
-        val mood = c.brain.mood.value
+        // Live voice has no mood tag: read it from her words so the 3D Sofia reacts with body and head.
+        val mood = com.mia.ai.skills.VoiceMood.detect(raw)
+        c.brain.setMood(mood)
         ConversationCues.emit(Cue.ReplyDone(text, mood))
         saves.trySend {
             c.chat.addMessage(id, Roles.ASSISTANT, text, mood.tag, Sources.VOICE)
@@ -531,6 +599,8 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
             com.mia.ai.phone.PhoneActions.TOOL_LIST_APPS,
         )
         private val MOUTH = arrayOf(Viseme.AA, Viseme.E, Viseme.O, Viseme.I, Viseme.AA, Viseme.U)
+        private const val CAMERA_ON_NOTE =
+            "[App event, not the user's words: the user turned on the camera so you can see. Pictures follow; say briefly what you see. Don't mention this note.]"
         private const val WAKE_GREETING =
             "[App event, not the user's words: the user just called you by name, maybe from another app. Answer with one or two words only, " +
                 "like \"Так?\" or \"Слухаю\", then listen. Don't mention this note.]"

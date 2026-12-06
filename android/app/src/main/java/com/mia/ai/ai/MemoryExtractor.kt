@@ -92,7 +92,9 @@ $dialogue
             val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US)
             result.reminders.take(3).forEach { r ->
                 val time: Date? = runCatching { fmt.parse(r.time.trim().take(16)) }.getOrNull()
-                if (time != null && r.text.isNotBlank()) {
+                // Voice calls create reminders with a tool already: don't add a second one for the same time.
+                val taken = time != null && reminders.pending().any { kotlin.math.abs(it.triggerAt - time.time) < 120_000 }
+                if (time != null && r.text.isNotBlank() && !taken) {
                     if (reminders.add(r.text, time.time, createdByMia = true) != null) created++
                 }
             }

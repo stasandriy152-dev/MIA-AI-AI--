@@ -293,4 +293,14 @@
     <string name="outfit_white">White</string>
     <string name="wake_notification_asleep">Sleeping. Say \"Sonya, wake up\" to wake me</string>
     <string name="wake_up_action">Wake up</string>
+    <string name="camera_on">Show Sofia the camera</string>
+    <string name="camera_off">Turn off the camera</string>
+    <string name="camera_permission_denied">Without camera access Sofia can\'t see</string>
+    <string name="messages_access">Messages</string>
+    <string name="messages_access_on">Notification access is on</string>
+    <string name="messages_access_off">Notification access is off</string>
+    <string name="messages_access_button">Allow notification access</string>
+    <string name="messages_access_hint">Say \"Sofia, what did I get?\" and she reads messages from Telegram, Viber, SMS and helps you reply (she asks before sending). Find \"Sofia AI\" in the list and turn it on.</string>
+    <string name="announce_messages">Read new messages aloud</string>
+    <string name="announce_messages_hint">When a message comes, Sofia says who wrote and what (not in silent mode or while asleep).</string>
 </resources>

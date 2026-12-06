@@ -114,7 +114,8 @@ class PhoneActions(private val context: Context) {
         }
     }
 
-    private fun markLaunched() { lastLaunchAt = android.os.SystemClock.elapsedRealtime() }
+    /** Another app (or a phone call, or music) now takes over: the voice call hands off and ends. */
+    fun markLaunched() { lastLaunchAt = android.os.SystemClock.elapsedRealtime() }
 
     private fun alarmIntent(hour: Int?, minute: Int, label: String?) =
         Intent(android.provider.AlarmClock.ACTION_SET_ALARM).apply {
@@ -180,8 +181,10 @@ class PhoneActions(private val context: Context) {
         private val NAME = ToolParam("name", "string", "App name")
         private val CONTACT = ToolParam("contact", "string", "Contact name as the user said it (e.g. \"мама\", \"Олег\") or a phone number")
 
-        /** Phone actions offered to the voice model (both Gemini Live and OpenAI Realtime). */
-        val TOOLS = listOf(
+        /** Phone actions offered to the voice model (both Gemini Live and OpenAI Realtime), plus Sofia's skills. */
+        val TOOLS: List<ToolSpec> get() = PHONE_TOOLS + com.mia.ai.skills.SofiaSkills.TOOLS
+
+        private val PHONE_TOOLS = listOf(
             ToolSpec(TOOL_OPEN_APP, "Open (launch) an app on the user's phone by its name. Pass the app name as it is likely shown on the phone, e.g. \"YouTube\", \"Telegram\", \"Камера\".", listOf(NAME)),
             ToolSpec(TOOL_LIST_APPS, "List the names of the apps installed on the user's phone."),
             ToolSpec(TOOL_CLOSE_APP, "Close the app the user is in now (sends it to the background and shows the home screen)."),

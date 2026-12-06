@@ -293,4 +293,14 @@
     <string name="outfit_white">Біле</string>
     <string name="wake_notification_asleep">Сплю. Скажи «Соню, прокинься», щоб розбудити</string>
     <string name="wake_up_action">Розбудити</string>
+    <string name="camera_on">Показати Софії камеру</string>
+    <string name="camera_off">Вимкнути камеру</string>
+    <string name="camera_permission_denied">Без доступу до камери Софія не бачить</string>
+    <string name="messages_access">Повідомлення</string>
+    <string name="messages_access_on">Доступ до сповіщень увімкнено</string>
+    <string name="messages_access_off">Доступ до сповіщень вимкнено</string>
+    <string name="messages_access_button">Дозволити доступ до сповіщень</string>
+    <string name="messages_access_hint">Скажи «Соню, що мені писали?» — вона прочитає повідомлення з Телеграму, Вайберу, СМС і допоможе відповісти (перед відправкою перепитає). Знайди «Sofia AI» у списку й увімкни.</string>
+    <string name="announce_messages">Читати нові повідомлення вголос</string>
+    <string name="announce_messages_hint">Коли приходить повідомлення, Софія вимовляє, хто й що написав (не в беззвучному режимі й не уві сні).</string>
 </resources>
