@@ -48,7 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mia.ai.R
-import com.mia.ai.ui.avatar.Sofia3DView
+import com.mia.ai.ui.avatar.SofiaAvatar
 import com.mia.ai.ui.common.ConnectionStatus
 import com.mia.ai.ui.common.StatusChip
 import com.mia.ai.ui.common.miaViewModel
@@ -102,7 +102,7 @@ fun HomeScreen(
                     .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Sofia3DView(
+                SofiaAvatar(
                     mood = mood,
                     speaking = speaking,
                     lipSync = vm.lipSync,
