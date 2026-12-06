@@ -8,6 +8,7 @@ Landmarks: MediaPipe Face Landmarker (478 points, pixel coordinates of the refer
 sofia_landmarks.json next to this script (computed once with @mediapipe/tasks-vision in a browser).
   * lips: the lower lip, chin and jaw are pulled down by a smooth field below the mouth line; the gap between
     the lips is filled with a dark mouth and a soft hint of teeth;
+  * smile: the mouth corners and cheeks lifted by two soft fields (closed-lip smile, shown for happy moods);
   * blink: in every column of each eye the upper-lid skin is stretched down over the eye (the lashes travel to
     the closing line), so glasses and brows stay untouched.
 Usage: python3 make_live_portrait.py photo.png landmarks.json out_dir [portrait|full]
@@ -24,6 +25,7 @@ EYES = [([33, 246, 161, 160, 159, 158, 157, 173, 133], [33, 7, 163, 144, 145, 15
         ([263, 466, 388, 387, 386, 385, 384, 398, 362], [263, 249, 390, 373, 374, 380, 381, 382, 362])]
 MOUTH_LEVELS = 8           # mouth_1 .. mouth_8: jaw opening 1/8 .. 8/8
 BLINK_LEVELS = [0.4, 0.75, 1.0]
+SMILE_LEVELS = [0.5, 1.0]
 
 
 class Face:
@@ -50,9 +52,22 @@ class Face:
             out = out * (1 - mk) + inner * mk
         return out
 
-    def blink(self, amount):
+    def smile(self, amount):
+        """Lifts the mouth corners and a little of the cheeks (a soft, closed-lip smile)."""
+        L, xx, yy, mw = self.L, self.xx, self.yy, self.mw
+        dx = np.zeros_like(xx); dy = np.zeros_like(yy)
+        s = mw * 0.32
+        for i, side in ((61, -1), (291, 1)):
+            g = np.exp(-((xx - L[i, 0]) ** 2 + (yy - L[i, 1]) ** 2) / (2 * s * s))
+            dx += g * side * mw * 0.05 * amount
+            dy -= g * mw * 0.07 * amount
+            c = np.exp(-((xx - L[i, 0] - side * mw * 0.25) ** 2 + (yy - L[i, 1] + mw * 0.45) ** 2) / (2 * (s * 1.6) ** 2))
+            dy -= c * mw * 0.025 * amount
+        return cv2.remap(self.img, (xx - dx).astype(np.float32), (yy - dy).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+
+    def blink(self, amount, eyes=(0, 1)):
         out = self.img.copy(); src = self.img; H = self.H
-        for up, lo in EYES:
+        for up, lo in [EYES[e] for e in eyes]:
             U = self.L[up]; Lo = self.L[lo]
             ou = np.argsort(U[:, 0]); ol = np.argsort(Lo[:, 0])
             for x in range(int(U[:, 0].min()), int(U[:, 0].max()) + 1):
@@ -84,6 +99,7 @@ def main(ref, lm_path, out_dir, kind='portrait'):
     os.makedirs(out_dir, exist_ok=True)
     img = cv2.cvtColor(cv2.imread(ref), cv2.COLOR_BGR2RGB).astype(np.float32) / 255
     f = Face(img, json.load(open(lm_path)))
+    wink_eye = 0 if f.L[EYES[0][0][0], 0] > f.L[EYES[1][0][0], 0] else 1
     cv2.imwrite(os.path.join(out_dir, 'base.jpg'), cv2.cvtColor((img * 255).astype(np.uint8), cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 92])
     meta = {'width': f.W, 'height': f.H,
             # point the gentle sway turns around (neck for a portrait, feet for a full-body photo), the point the
@@ -92,7 +108,10 @@ def main(ref, lm_path, out_dir, kind='portrait'):
             'focus': [float(f.L[:, 0].mean()), float(f.L[:, 1].mean())] if kind == 'portrait' else [float(f.L[:, 0].mean()), f.H / 2],
             'focus_at': 0.42 if kind == 'portrait' else 0.5,
             'mouth': [patch(img, f.mouth((i + 1) / MOUTH_LEVELS), f'mouth_{i + 1}.png', out_dir) for i in range(MOUTH_LEVELS)],
-            'blink': [patch(img, f.blink(b), f'blink_{i + 1}.png', out_dir) for i, b in enumerate(BLINK_LEVELS)]}
+            'blink': [patch(img, f.blink(b), f'blink_{i + 1}.png', out_dir) for i, b in enumerate(BLINK_LEVELS)],
+            # the eye on the right of the picture alone, closed: a wink
+            'wink': [patch(img, f.blink(b, eyes=(wink_eye,)), f'wink_{i + 1}.png', out_dir) for i, b in enumerate(BLINK_LEVELS)],
+            'smile': [patch(img, f.smile(a), f'smile_{i + 1}.png', out_dir) for i, a in enumerate(SMILE_LEVELS)]}
     json.dump(meta, open(os.path.join(out_dir, 'portrait.json'), 'w'), indent=1)
     print(json.dumps(meta)[:400])
 

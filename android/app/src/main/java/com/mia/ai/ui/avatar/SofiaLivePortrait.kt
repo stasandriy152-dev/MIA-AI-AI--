@@ -102,7 +102,7 @@ fun SofiaAvatar(
     }
     val photo = mode.photo?.takeIf { LivePortrait.isBundled(context, it) }
     when {
-        photo != null -> SofiaLivePortraitView(photo, speaking, lipSync, onTap, modifier)
+        photo != null -> SofiaLivePortraitView(photo, speaking, lipSync, onTap, modifier, mood, listening, thinking)
         else -> Sofia3DView(
             mood = mood, speaking = speaking, lipSync = lipSync, modifier = modifier,
             listening = listening, thinking = thinking, onTap = onTap, glowColor = glowColor,
@@ -117,6 +117,8 @@ class PortraitPatch(val bitmap: Bitmap, val x: Float, val y: Float)
 class PortraitFrame {
     var mouth = 0f       // 0 closed .. 1 fully open
     var blink = 0f       // 0 open .. 1 closed
+    var wink = 0f        // 0 open .. 1 one eye closed
+    var smile = 0f       // 0 .. 1 closed-lip smile
     var swayDeg = 0f     // head/body sway around the neck
     var breath = 0f      // -1..1, a tiny scale pulse
     var parallax = 0f    // -1..1, horizontal shift (wallpaper pages)
@@ -130,6 +132,8 @@ class LivePortrait private constructor(
     private val base: Bitmap,
     private val mouth: List<PortraitPatch>,
     private val blink: List<PortraitPatch>,
+    private val wink: List<PortraitPatch>,
+    private val smile: List<PortraitPatch>,
     private val pivotX: Float,
     private val pivotY: Float,
     private val focusX: Float,
@@ -159,18 +163,29 @@ class LivePortrait private constructor(
         canvas.drawBitmap(base, 0f, 0f, paint)
         val mi = (f.mouth * mouth.size + 0.35f).toInt().coerceIn(0, mouth.size)
         if (mi > 0) mouth[mi - 1].let { canvas.drawBitmap(it.bitmap, it.x, it.y, paint) }
-        val bi = when {
-            f.blink > 0.85f -> 3
-            f.blink > 0.55f -> 2
-            f.blink > 0.2f -> 1
-            else -> 0
-        }.coerceAtMost(blink.size)
+        else {
+            val si = (f.smile * smile.size + 0.3f).toInt().coerceIn(0, smile.size)
+            if (si > 0) smile[si - 1].let { canvas.drawBitmap(it.bitmap, it.x, it.y, paint) }
+        }
+        val bi = lidLevel(f.blink).coerceAtMost(blink.size)
         if (bi > 0) blink[bi - 1].let { canvas.drawBitmap(it.bitmap, it.x, it.y, paint) }
+        else {
+            val wi = lidLevel(f.wink).coerceAtMost(wink.size)
+            if (wi > 0) wink[wi - 1].let { canvas.drawBitmap(it.bitmap, it.x, it.y, paint) }
+        }
         canvas.restore()
     }
 
+    private fun lidLevel(v: Float) = when {
+        v > 0.85f -> 3
+        v > 0.55f -> 2
+        v > 0.2f -> 1
+        else -> 0
+    }
+
     fun release() {
-        base.recycle(); mouth.forEach { it.bitmap.recycle() }; blink.forEach { it.bitmap.recycle() }
+        base.recycle()
+        (mouth + blink + wink + smile).forEach { it.bitmap.recycle() }
     }
 
     companion object {
@@ -185,7 +200,7 @@ class LivePortrait private constructor(
             fun bmp(name: String): Bitmap = am.open("$dir/$name").use { BitmapFactory.decodeStream(it) }
                 ?: throw IllegalStateException("$name not decoded")
             fun patches(key: String): List<PortraitPatch> {
-                val a = meta.getJSONArray(key)
+                val a = meta.optJSONArray(key) ?: return emptyList()
                 return (0 until a.length()).map { i ->
                     val o = a.getJSONObject(i)
                     PortraitPatch(bmp(o.getString("file")), o.getDouble("x").toFloat(), o.getDouble("y").toFloat())
@@ -197,6 +212,8 @@ class LivePortrait private constructor(
                 base = bmp("base.jpg"),
                 mouth = patches("mouth"),
                 blink = patches("blink"),
+                wink = patches("wink"),
+                smile = patches("smile"),
                 pivotX = pivot.getDouble(0).toFloat(),
                 pivotY = pivot.getDouble(1).toFloat(),
                 focusX = focus.getDouble(0).toFloat(),
@@ -207,7 +224,12 @@ class LivePortrait private constructor(
     }
 }
 
-/** Natural blinking, a slow sway and breathing, and lips that follow the voice. */
+/**
+ * Keeps the photo alive like the first drawn Sofia did: natural (sometimes double) blinks, breathing, a head
+ * that drifts to a new slight tilt every few seconds, leans in while listening and the other way while
+ * thinking, a soft smile when she is happy or flirty (and a wink now and then when flirty), and lips that
+ * follow her voice.
+ */
 class PortraitAnimator(seed: Long = System.nanoTime()) {
     val frame = PortraitFrame()
     private val rnd = Random(seed)
@@ -216,8 +238,23 @@ class PortraitAnimator(seed: Long = System.nanoTime()) {
     private var blinkT = -1f
     private var doubleBlink = false
     private var mouth = 0f
+    private var tilt = 0f
+    private var tiltVel = 0f
+    private var idleTilt = 0f
+    private var nextTilt = 2f
+    private var smile = 0f
+    private var winkT = -1f
+    private var nextWink = 6f
 
-    fun update(dt: Float, lip: LipFrame, speaking: Boolean, parallax: Float = 0f) {
+    fun update(
+        dt: Float,
+        lip: LipFrame,
+        speaking: Boolean,
+        parallax: Float = 0f,
+        mood: Mood = Mood.NEUTRAL,
+        listening: Boolean = false,
+        thinking: Boolean = false,
+    ) {
         t += dt
         // Blink every 2-6 s, ~0.16 s long, sometimes twice in a row.
         if (blinkT < 0f && t >= nextBlink) { blinkT = 0f }
@@ -236,9 +273,34 @@ class PortraitAnimator(seed: Long = System.nanoTime()) {
         val k = if (target > mouth) 22f else 12f
         mouth += (target - mouth) * (1f - exp(-dt * k))
         frame.mouth = mouth
-        // Slow, irregular sway; a touch livelier while she speaks.
-        val amp = if (speaking) 1.1f else 0.7f
-        frame.swayDeg = amp * (0.6f * sin(t * 0.9f) + 0.4f * sin(t * 0.37f + 1.3f))
+        // Head: a new slight idle tilt every 2-5 s, leaning in while listening, the other way while thinking;
+        // a soft spring gets there, plus a small irregular sway (livelier while she speaks).
+        if (t >= nextTilt) { idleTilt = rnd.nextFloat() * 3f - 1.5f; nextTilt = t + 2f + rnd.nextFloat() * 3f }
+        val tiltTarget = when {
+            listening -> 3f
+            thinking -> -2.5f
+            else -> idleTilt
+        }
+        tiltVel += ((tiltTarget - tilt) * 18f - tiltVel * 7f) * dt
+        tilt += tiltVel * dt
+        val amp = if (speaking) 0.9f else 0.5f
+        frame.swayDeg = tilt + amp * (0.6f * sin(t * 0.9f) + 0.4f * sin(t * 0.37f + 1.3f))
+        // Smile for happy / flirty moods while she is not talking.
+        val smileTarget = if (!speaking && (mood == Mood.HAPPY || mood == Mood.FLIRTY)) 1f else 0f
+        smile += (smileTarget - smile) * (1f - exp(-dt * 4f))
+        frame.smile = smile
+        // A wink every ~6-12 s when flirty (not during a blink or while talking).
+        if (mood == Mood.FLIRTY && !speaking && winkT < 0f && blinkT < 0f && t >= nextWink) winkT = 0f
+        if (winkT >= 0f) {
+            winkT += dt
+            val hold = 0.35f
+            frame.wink = when {
+                winkT < 0.1f -> winkT / 0.1f
+                winkT < 0.1f + hold -> 1f
+                else -> max(0f, 1f - (winkT - 0.1f - hold) / 0.12f)
+            }
+            if (winkT > 0.1f + hold + 0.12f) { winkT = -1f; frame.wink = 0f; nextWink = t + 6f + rnd.nextFloat() * 6f }
+        }
         frame.breath = sin(t * 1.6f)
         frame.parallax += (parallax - frame.parallax) * (1f - exp(-dt * 6f))
     }
@@ -254,6 +316,9 @@ fun SofiaLivePortraitView(
     lipSync: () -> LipFrame,
     onTap: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    mood: Mood = Mood.NEUTRAL,
+    listening: Boolean = false,
+    thinking: Boolean = false,
 ) {
     val context = LocalContext.current
     val portrait by produceState<LivePortrait?>(null, context, photo) {
@@ -265,6 +330,9 @@ fun SofiaLivePortraitView(
     val currentSpeaking by rememberUpdatedState(speaking)
     val currentLip by rememberUpdatedState(lipSync)
     val currentOnTap by rememberUpdatedState(onTap)
+    val currentMood by rememberUpdatedState(mood)
+    val currentListening by rememberUpdatedState(listening)
+    val currentThinking by rememberUpdatedState(thinking)
 
     LaunchedEffect(portrait) {
         if (portrait == null) return@LaunchedEffect
@@ -273,7 +341,7 @@ fun SofiaLivePortraitView(
             withFrameNanos { now ->
                 val dt = if (last == 0L) 1f / 60f else ((now - last) / 1e9f).coerceIn(0f, 0.1f)
                 last = now
-                animator.update(dt, currentLip(), currentSpeaking)
+                animator.update(dt, currentLip(), currentSpeaking, 0f, currentMood, currentListening, currentThinking)
                 tick = now
             }
         }

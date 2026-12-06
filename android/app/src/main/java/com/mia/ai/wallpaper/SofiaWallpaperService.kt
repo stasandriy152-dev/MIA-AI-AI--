@@ -82,8 +82,8 @@ class SofiaWallpaperService : WallpaperService() {
     }
 
     /**
-     * Live-photo wallpaper: Sofia's photo breathes, sways a little and blinks; swiping home screen pages shifts it
-     * slightly. Double tap opens the voice mode. Drawn with a hardware canvas at most 30 times a second, and
+     * Live-photo wallpaper: Sofia's photo breathes, tilts her head and blinks; swiping home screen pages shifts it
+     * slightly. Tap: she smiles. Double tap opens the voice mode. Drawn with a hardware canvas at most 30 times a second, and
      * not at all while hidden.
      */
     private inner class PortraitEngine(private var photo: String) : WallpaperService.Engine(), Choreographer.FrameCallback {
@@ -94,6 +94,7 @@ class SofiaWallpaperService : WallpaperService() {
         private var destroyed = false
         private var lastFrameNanos = 0L
         private var lastTapAt = 0L
+        private var smileUntil = 0L
         private var parallax = 0f
         private var width = 1
         private var height = 1
@@ -149,7 +150,8 @@ class SofiaWallpaperService : WallpaperService() {
         override fun onCommand(action: String?, x: Int, y: Int, z: Int, extras: Bundle?, resultRequested: Boolean): Bundle? {
             if (action == WallpaperManager.COMMAND_TAP) {
                 val now = SystemClock.elapsedRealtime()
-                if (now - lastTapAt < DOUBLE_TAP_MS) { lastTapAt = 0L; openVoiceMode() } else lastTapAt = now
+                // Tap: she smiles for a few seconds. Double tap: voice mode.
+                if (now - lastTapAt < DOUBLE_TAP_MS) { lastTapAt = 0L; openVoiceMode() } else { lastTapAt = now; smileUntil = now + 3500L }
             }
             return super.onCommand(action, x, y, z, extras, resultRequested)
         }
@@ -160,7 +162,8 @@ class SofiaWallpaperService : WallpaperService() {
             if (lastFrameNanos != 0L && frameTimeNanos - lastFrameNanos < FRAME_NANOS - 2_000_000L) return
             val dt = if (lastFrameNanos == 0L) 1f / 30f else ((frameTimeNanos - lastFrameNanos) / 1e9f).coerceIn(0f, 0.1f)
             lastFrameNanos = frameTimeNanos
-            animator.update(dt, LipFrame.SILENT, speaking = false, parallax = parallax)
+            val mood = if (SystemClock.elapsedRealtime() < smileUntil) Mood.HAPPY else Mood.NEUTRAL
+            animator.update(dt, LipFrame.SILENT, speaking = false, parallax = parallax, mood = mood)
             drawFrame()
         }
 
