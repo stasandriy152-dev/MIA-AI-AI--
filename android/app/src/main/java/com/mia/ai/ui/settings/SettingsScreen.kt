@@ -465,20 +465,31 @@ private fun WardrobeRow() {
     val p = LocalMiaPalette.current
     val context = androidx.compose.ui.platform.LocalContext.current
     var current by remember { mutableStateOf(com.mia.ai.ui.avatar.SofiaWardrobe.current(context)) }
+    @Composable
+    fun Swatch(color: Long, label: Int, selected: Boolean, onClick: () -> Unit) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(onClick = onClick)) {
+            Box(
+                Modifier.size(44.dp)
+                    .background(androidx.compose.ui.graphics.Color(color), CircleShape)
+                    .border(if (selected) 3.dp else 1.dp, if (selected) p.accent else p.textSecondary.copy(alpha = 0.3f), CircleShape)
+            )
+            Text(stringResource(label), style = MaterialTheme.typography.labelSmall, color = p.textSecondary)
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.wardrobe_title), color = p.textPrimary)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             com.mia.ai.ui.avatar.SofiaOutfit.entries.forEach { o ->
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.clickable { current = o; com.mia.ai.ui.avatar.SofiaWardrobe.set(context, o) },
-                ) {
-                    Box(
-                        Modifier.size(44.dp)
-                            .background(androidx.compose.ui.graphics.Color(o.swatch), CircleShape)
-                            .border(if (current == o) 3.dp else 1.dp, if (current == o) p.accent else p.textSecondary.copy(alpha = 0.3f), CircleShape)
-                    )
-                    Text(stringResource(o.label), style = MaterialTheme.typography.labelSmall, color = p.textSecondary)
+                Swatch(o.swatch, o.label, current.outfit == o) {
+                    current = current.copy(outfit = o); com.mia.ai.ui.avatar.SofiaWardrobe.set(context, o)
+                }
+            }
+        }
+        Text(stringResource(R.string.hair_title), color = p.textPrimary)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.mia.ai.ui.avatar.SofiaHair.entries.forEach { h ->
+                Swatch(h.swatch, h.label, current.hair == h) {
+                    current = current.copy(hair = h); com.mia.ai.ui.avatar.SofiaWardrobe.setHair(context, h)
                 }
             }
         }

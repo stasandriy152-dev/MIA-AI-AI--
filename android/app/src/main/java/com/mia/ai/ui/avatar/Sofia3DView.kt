@@ -236,7 +236,7 @@ private fun SofiaScene(
     val outfitSwapped = remember { booleanArrayOf(false) }
     LaunchedEffect(outfit, modelNode) {
         val node = modelNode ?: return@LaunchedEffect
-        if (outfit == SofiaOutfit.WINE && !outfitSwapped[0]) return@LaunchedEffect // the GLB already wears it
+        if (outfit.isDefault && !outfitSwapped[0]) return@LaunchedEffect // the GLB already wears it
         val bmp = withContext(Dispatchers.IO) { SofiaWardrobe.decode(context, outfit) } ?: return@LaunchedEffect
         runCatching { outfitApplier.apply(node.modelInstance, bmp); outfitSwapped[0] = true }
             .onFailure { Log.w("SofiaAvatar", "outfit not applied: ${it.message}") }
