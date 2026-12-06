@@ -31,7 +31,8 @@
 
 ## Як додати позу
 1. Фото 9:16 (≥ 1080×1920 краще), обличчя видно. Ім'я файлу = id; частина до першого `_` = група сцени.
-2. Якщо виріз відкриває зайве — `tools/wallpaper/raise_neck.py` (піднімає край тканини).
+2. Якщо виріз відкриває зайве — `tools/wallpaper/raise_neck.py` (піднімає край тканини). Так підправлено
+   lean_1..3 (до кадрування) і greytee, hoodie (готові base.jpg).
 3. Маленькі фото (з колажів) збільшувались Real-ESRGAN x4.
 4. `python3 tools/wallpaper/make_poses.py фото_папка android/app/src/main/assets/wallpaper/poses face_landmarker.task`
    (mediapipe, opencv): кадрує, знаходить обличчя, робить шматки моргання/підморгування/усмішки (WebP), `poses.json`.
