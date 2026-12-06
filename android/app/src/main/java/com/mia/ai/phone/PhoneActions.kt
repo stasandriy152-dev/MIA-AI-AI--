@@ -107,7 +107,11 @@ class PhoneActions(private val context: Context) {
             when {
                 service != null -> { service.startActivity(intent); markLaunched(); ok }
                 appInForeground() -> { context.startActivity(intent); markLaunched(); "$ok $NEEDS_ACCESSIBILITY_LATER" }
-                else -> "Can't do this while Sofia is in the background. $ASK_ACCESSIBILITY"
+                else -> {
+                    com.mia.ai.assistant.WakeWordService.notifyPhoneControlOff(context)
+                    "Can't do this while Sofia is in the background. " +
+                        if (SofiaAccessibilityService.enabledInSettings(context)) ACCESSIBILITY_STOPPED else ASK_ACCESSIBILITY
+                }
             }
         } catch (e: android.content.ActivityNotFoundException) {
             "No app on this phone can do that."
@@ -131,18 +135,19 @@ class PhoneActions(private val context: Context) {
             putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, seconds != null)
         }
 
-    private fun global(action: Int, ok: String): String {
+    private suspend fun global(action: Int, ok: String): String {
         val service = SofiaAccessibilityService.instance
         if (service == null) {
-            // Without phone control the home screen can still be shown while Sofia herself is on screen.
-            if (action == AccessibilityService.GLOBAL_ACTION_HOME && appInForeground()) {
-                context.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                return "$ok $NEEDS_ACCESSIBILITY_LATER"
-            }
-            return "Not possible yet. $ASK_ACCESSIBILITY"
+            // Without phone control the home screen can still be shown while Sofia herself is on screen
+            // (and on some phones from the background too, so it is always tried).
+            val home = action == AccessibilityService.GLOBAL_ACTION_HOME && SofiaAccessibilityService.homeWithoutService(context)
+            if (home && appInForeground()) return "$ok $NEEDS_ACCESSIBILITY_LATER"
+            com.mia.ai.assistant.WakeWordService.notifyPhoneControlOff(context)
+            return if (SofiaAccessibilityService.enabledInSettings(context)) "Maybe not done. $ACCESSIBILITY_STOPPED"
+            else "Not possible yet. $ASK_ACCESSIBILITY"
         }
         // Some phones ignore the first request right after an app opened: try once more.
-        return if (service.performGlobalAction(action) || run { Thread.sleep(250); service.performGlobalAction(action) }) ok
+        return if (service.performGlobalAction(action) || run { kotlinx.coroutines.delay(250); service.performGlobalAction(action) }) ok
         else "The phone refused this action."
     }
 
@@ -168,6 +173,9 @@ class PhoneActions(private val context: Context) {
 
         private const val ASK_ACCESSIBILITY =
             "Tell the user to turn on phone control: Sofia AI settings → Voice → Phone control → Turn on (Accessibility)."
+        private const val ACCESSIBILITY_STOPPED =
+            "Phone control is switched on, but Android has stopped it. Tell the user to open Accessibility settings, " +
+                "switch \"Sofia AI\" off and on again (Sofia AI settings → Voice → Phone control)."
         private const val NEEDS_ACCESSIBILITY_LATER =
             "(Phone control is off, so you can't close it or open other apps after this until the user turns it on in Sofia AI settings.)"
 

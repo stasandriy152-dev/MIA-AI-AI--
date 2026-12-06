@@ -293,4 +293,13 @@
     <string name="outfit_white">White</string>
     <string name="wake_notification_asleep">Sleeping. Say \"Sonya, wake up\" to wake me</string>
     <string name="wake_up_action">Wake up</string>
+    <string name="wake_alert_channel">Sofia can\'t hear</string>
+    <string name="wake_resume">I stopped listening because the phone closed me. Tap here so I can hear my name again.</string>
+    <string name="wake_call_failed_network">I heard you but couldn\'t reach the server. Check the internet and say my name again.</string>
+    <string name="wake_call_failed_setup">I heard you but the server isn\'t set up. Open Sofia\'s settings and check the server address and token.</string>
+    <string name="wake_call_failed_limit">I heard you but the free Gemini limit is used up for now. Try a bit later.</string>
+    <string name="wake_call_failed_mic">I heard you but another app is using the microphone. Try again.</string>
+    <string name="phone_control_stopped">On, but Android stopped it, so Sofia can\'t close apps. Tap the button, switch \"Sofia AI\" off and on again.</string>
+    <string name="phone_control_off_notice">To let me close and open apps, turn on phone control. Tap here and switch on \"Sofia AI\".</string>
+    <string name="phone_control_stopped_notice">Android stopped my phone control, so I can\'t close the app. Tap here, switch \"Sofia AI\" off and on again.</string>
 </resources>

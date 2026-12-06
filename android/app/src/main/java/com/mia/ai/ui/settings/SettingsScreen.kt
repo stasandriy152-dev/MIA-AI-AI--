@@ -535,10 +535,14 @@ private fun PhoneControlRow() {
     val p = LocalMiaPalette.current
     val context = androidx.compose.ui.platform.LocalContext.current
     var enabled by remember { mutableStateOf(com.mia.ai.phone.SofiaAccessibilityService.isEnabled) }
+    var stopped by remember { mutableStateOf(!enabled && com.mia.ai.phone.SofiaAccessibilityService.enabledInSettings(context)) }
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(owner) {
         val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
-            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) enabled = com.mia.ai.phone.SofiaAccessibilityService.isEnabled
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                enabled = com.mia.ai.phone.SofiaAccessibilityService.isEnabled
+                stopped = !enabled && com.mia.ai.phone.SofiaAccessibilityService.enabledInSettings(context)
+            }
         }
         owner.lifecycle.addObserver(obs)
         onDispose { owner.lifecycle.removeObserver(obs) }
@@ -546,8 +550,9 @@ private fun PhoneControlRow() {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.phone_control), color = p.textPrimary)
         Text(
-            stringResource(if (enabled) R.string.phone_control_on else R.string.phone_control_off),
-            color = if (enabled) p.online else p.textSecondary, style = MaterialTheme.typography.bodyMedium,
+            stringResource(when { enabled -> R.string.phone_control_on; stopped -> R.string.phone_control_stopped; else -> R.string.phone_control_off }),
+            color = if (enabled) p.online else if (stopped) MaterialTheme.colorScheme.error else p.textSecondary,
+            style = MaterialTheme.typography.bodyMedium,
         )
         if (!enabled) {
             OutlinedButton(onClick = { com.mia.ai.phone.PhoneActions.openAccessibilitySettings(context) }, modifier = Modifier.fillMaxWidth()) {

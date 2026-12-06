@@ -293,4 +293,13 @@
     <string name="outfit_white">Белое</string>
     <string name="wake_notification_asleep">Сплю. Скажи «Соня, проснись», чтобы разбудить</string>
     <string name="wake_up_action">Разбудить</string>
+    <string name="wake_alert_channel">София не слышит</string>
+    <string name="wake_resume">Я перестала слушать, потому что телефон закрыл меня. Нажми здесь, чтобы я снова слышала своё имя.</string>
+    <string name="wake_call_failed_network">Я услышала тебя, но не смогла связаться с сервером. Проверь интернет и позови ещё раз.</string>
+    <string name="wake_call_failed_setup">Я услышала тебя, но сервер не настроен. Открой настройки Софии и проверь адрес и токен сервера.</string>
+    <string name="wake_call_failed_limit">Я услышала тебя, но бесплатный лимит Gemini пока исчерпан. Попробуй чуть позже.</string>
+    <string name="wake_call_failed_mic">Я услышала тебя, но микрофон занят другим приложением. Попробуй ещё раз.</string>
+    <string name="phone_control_stopped">Включено, но Android его остановил, поэтому София не может закрывать приложения. Нажми кнопку, выключи «Sofia AI» и включи снова.</string>
+    <string name="phone_control_off_notice">Чтобы я могла закрывать и открывать приложения, включи управление телефоном. Нажми здесь и включи «Sofia AI».</string>
+    <string name="phone_control_stopped_notice">Android остановил моё управление телефоном, поэтому я не могу закрыть приложение. Нажми здесь, выключи «Sofia AI» и включи снова.</string>
 </resources>
