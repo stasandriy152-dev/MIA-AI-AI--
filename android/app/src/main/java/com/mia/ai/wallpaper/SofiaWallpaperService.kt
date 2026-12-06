@@ -1,10 +1,12 @@
 package com.mia.ai.wallpaper
 
 import android.app.WallpaperManager
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.service.wallpaper.WallpaperService
 import android.util.Log
@@ -14,18 +16,24 @@ import com.mia.ai.MainActivity
 import com.mia.ai.ai.Mood
 import com.mia.ai.ui.avatar.LivePortrait
 import com.mia.ai.ui.avatar.PortraitAnimator
+import com.mia.ai.ui.avatar.PortraitFrame
 import com.mia.ai.ui.avatar.SofiaAvatarSettings
 import com.mia.ai.voice.LipFrame
+import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 
 /**
- * Live wallpaper: Sofia's live photo (the one chosen in Settings → Appearance) on the home screen.
- * She breathes, tilts her head and blinks; a tap makes her smile, a double tap opens the voice mode, and swiping
- * home screen pages shifts the picture a little. Nothing is drawn while the wallpaper is hidden.
+ * Live wallpaper: Sofia from her real photos on the home screen ([PoseEngine]). She breathes, sways, blinks, now and
+ * then moves a little or changes pose; tap her face and she smiles and winks, tap elsewhere and she changes pose,
+ * double tap and she greets you. Settings: [WallpaperSettingsActivity]. Nothing is drawn while the wallpaper is
+ * hidden. Without the pose set in the APK it falls back to the single live photo ([PortraitEngine]).
  */
 class SofiaWallpaperService : WallpaperService() {
 
-    override fun onCreateEngine(): WallpaperService.Engine = PortraitEngine(SofiaAvatarSettings.mode(this).photo)
+    override fun onCreateEngine(): WallpaperService.Engine {
+        val poses = PoseLibrary.load(this)
+        return if (poses.isNotEmpty()) PoseEngine(poses) else PortraitEngine(SofiaAvatarSettings.mode(this).photo)
+    }
 
     private fun openVoiceMode() {
         runCatching {
@@ -35,6 +43,208 @@ class SofiaWallpaperService : WallpaperService() {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             )
         }.onFailure { Log.w(TAG, "could not open voice mode: ${it.message}") }
+    }
+
+    /**
+     * The pose wallpaper. One render path on the main thread (Choreographer, at most 30 or 15 frames a second), one
+     * small background thread that decodes photos; at most [CACHE] photos in memory. Bitmaps are never recycled by
+     * hand (a frame might still draw them: that crashed before), the garbage collector frees evicted ones.
+     */
+    private inner class PoseEngine(private val poses: List<PoseInfo>) : WallpaperService.Engine(), Choreographer.FrameCallback {
+        private val main = Handler(Looper.getMainLooper())
+        private val loader = Executors.newSingleThreadExecutor { r -> Thread(r, "sofia-wallpaper-poses").apply { isDaemon = true } }
+        private val cache = object : LinkedHashMap<String, LivePortrait>(4, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, LivePortrait>?) = size > CACHE
+        }
+        private val loading = HashSet<String>()
+        private val director = SofiaPoseDirector(poses, startId = "lean_1")
+        private val animator = PortraitAnimator()
+        private val plain = PortraitFrame()
+        private var prefs = SofiaWallpaperSettings.load(this@SofiaWallpaperService)
+        private var stopPrefs: (() -> Unit)? = null
+        private var visible = false
+        private var running = false
+        private var destroyed = false
+        private var lastFrameNanos = 0L
+        private var parallax = 0f
+        private var width = 1
+        private var height = 1
+        private var smileUntil = 0L
+        private var pendingTap: Runnable? = null
+        private var saver = false
+        private var nextPowerCheck = 0L
+
+        override fun onCreate(surfaceHolder: SurfaceHolder) {
+            super.onCreate(surfaceHolder)
+            setTouchEventsEnabled(false) // taps come as COMMAND_TAP from the launcher: real taps only, no swipes
+            applyPrefs(prefs)
+            stopPrefs = SofiaWallpaperSettings.observe(this@SofiaWallpaperService) { p ->
+                main.post { if (!destroyed) { applyPrefs(p); wake() } }
+            }
+            ensureLoaded(director.view.current)
+        }
+
+        private fun applyPrefs(p: WallpaperPrefs) {
+            prefs = p
+            director.autoEnabled = p.autoAnimations
+            director.touchEnabled = p.touchReactions
+            director.autoIntervalS = p.changeEveryS.toFloat()
+            director.setEnabled(if (p.enabledPoses.isEmpty()) poses.map { it.id }.toSet() else p.enabledPoses)
+            animator.speed = p.speed
+            animator.intensity = if (p.autoAnimations) p.intensity else 0f
+        }
+
+        private fun ensureLoaded(id: String) {
+            if (cache.containsKey(id) || !loading.add(id)) return
+            loader.execute {
+                val portrait = LivePortrait.load(this@SofiaWallpaperService, id, PoseLibrary.ROOT)
+                main.post {
+                    loading.remove(id)
+                    if (destroyed || portrait == null) return@post
+                    cache[id] = portrait
+                    wake()
+                }
+            }
+        }
+
+        override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) {
+            super.onSurfaceChanged(holder, format, w, h)
+            width = w.coerceAtLeast(1); height = h.coerceAtLeast(1)
+            drawFrame()
+        }
+
+        override fun onVisibilityChanged(isVisible: Boolean) {
+            super.onVisibilityChanged(isVisible)
+            if (isVisible == visible) return
+            visible = isVisible
+            if (isVisible) wake() else stop()
+        }
+
+        override fun onSurfaceDestroyed(holder: SurfaceHolder) {
+            visible = false
+            stop()
+            super.onSurfaceDestroyed(holder)
+        }
+
+        override fun onOffsetsChanged(xOffset: Float, yOffset: Float, xStep: Float, yStep: Float, xPixels: Int, yPixels: Int) {
+            parallax = (xOffset - 0.5f) * 2f
+            wake()
+        }
+
+        /** (Re)starts the frame loop if the wallpaper is visible. */
+        private fun wake() {
+            if (!visible || destroyed || running) return
+            running = true; lastFrameNanos = 0L
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+
+        private fun stop() {
+            running = false
+            Choreographer.getInstance().removeFrameCallback(this)
+        }
+
+        override fun onCommand(action: String?, x: Int, y: Int, z: Int, extras: Bundle?, resultRequested: Boolean): Bundle? {
+            if (action == WallpaperManager.COMMAND_TAP && !inSystemGestureZone(x, y)) {
+                val second = pendingTap
+                if (second != null) {
+                    // Double tap.
+                    main.removeCallbacks(second); pendingTap = null
+                    if (prefs.doubleTapGreets) { if (director.onDoubleTap()) react() } else openVoiceMode()
+                } else {
+                    val r = Runnable { pendingTap = null; singleTap(x.toFloat(), y.toFloat()) }
+                    pendingTap = r
+                    main.postDelayed(r, DOUBLE_TAP_MS)
+                }
+            }
+            return super.onCommand(action, x, y, z, extras, resultRequested)
+        }
+
+        /** Edges where Android's own gestures start (back, home, notifications): taps there are not for Sofia. */
+        private fun inSystemGestureZone(x: Int, y: Int): Boolean {
+            val dp = resources.displayMetrics.density
+            return x < 24 * dp || x > width - 24 * dp || y < 32 * dp || y > height - 56 * dp
+        }
+
+        private fun singleTap(x: Float, y: Float) {
+            val p = cache[director.view.current]
+            val onFace = p?.face?.let { f ->
+                val (px, py) = p.toPhoto(x, y, width, height, animator.frame, prefs.zoom, prefs.shiftY)
+                px in f[0]..f[2] && py in f[1]..f[3]
+            } ?: false
+            if (onFace) {
+                if (director.onTapFace()) { smileUntil = SystemClock.elapsedRealtime() + 3500L; animator.wink(); react() }
+            } else if (director.onTapElsewhere()) react()
+        }
+
+        private fun react() {
+            director.view.next?.let { ensureLoaded(it) }
+            wake()
+        }
+
+        private fun checkPower(now: Long) {
+            if (now < nextPowerCheck) return
+            nextPowerCheck = now + 5000L
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            // Battery saver: chosen in settings, Android's power saving mode, or a phone getting warm.
+            saver = prefs.batterySaver || pm.isPowerSaveMode || pm.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE
+        }
+
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!visible || destroyed || !running) { running = false; return }
+            val now = SystemClock.elapsedRealtime()
+            checkPower(now)
+            val frameNanos = if (saver) 1_000_000_000L / 15 else 1_000_000_000L / 30
+            if (lastFrameNanos != 0L && frameTimeNanos - lastFrameNanos < frameNanos - 2_000_000L) {
+                Choreographer.getInstance().postFrameCallback(this); return
+            }
+            val dt = if (lastFrameNanos == 0L) frameNanos / 1e9f else ((frameTimeNanos - lastFrameNanos) / 1e9f).coerceIn(0f, 0.1f)
+            lastFrameNanos = frameTimeNanos
+
+            val v = director.view
+            ensureLoaded(v.current)
+            // Don't start a cross-fade before the next photo is decoded.
+            val nextReady = v.next == null || cache.containsKey(v.next)
+            if (v.next != null) ensureLoaded(v.next)
+            if (nextReady) director.update(dt)
+            poses.firstOrNull { it.id == director.view.current }?.let { animator.canBlink = it.canBlink; animator.canSmile = it.canSmile }
+            val mood = if (now < smileUntil) Mood.HAPPY else Mood.NEUTRAL
+            animator.update(dt, LipFrame.SILENT, speaking = false, parallax = parallax, mood = mood)
+            drawFrame()
+
+            // Everything still (animations off, no fade, no reaction): stop drawing until something happens.
+            val still = !prefs.autoAnimations && !director.isFading && now >= smileUntil && director.view.next == null
+            if (still) running = false else Choreographer.getInstance().postFrameCallback(this)
+        }
+
+        private fun drawFrame() {
+            val v = director.view
+            val cur = cache[v.current] ?: return
+            val holder = surfaceHolder
+            val c = runCatching { holder.lockHardwareCanvas() }.getOrNull() ?: return
+            try {
+                c.drawColor(android.graphics.Color.BLACK)
+                cur.draw(c, width, height, animator.frame, 255, prefs.zoom, prefs.shiftY)
+                val nxt = v.next?.let { cache[it] }
+                if (nxt != null && v.fade > 0f) {
+                    // The incoming photo: same sway and breathing, no blink/smile patches (they belong to the other photo).
+                    plain.swayDeg = animator.frame.swayDeg; plain.breath = animator.frame.breath; plain.parallax = animator.frame.parallax
+                    val a = v.fade * v.fade * (3f - 2f * v.fade) // smoothstep
+                    nxt.draw(c, width, height, plain, (a * 255f).toInt(), prefs.zoom, prefs.shiftY)
+                }
+            } finally {
+                runCatching { holder.unlockCanvasAndPost(c) }
+            }
+        }
+
+        override fun onDestroy() {
+            destroyed = true
+            stop()
+            pendingTap?.let { main.removeCallbacks(it) }; pendingTap = null
+            stopPrefs?.invoke(); stopPrefs = null
+            loader.shutdownNow()
+            cache.clear()
+            super.onDestroy()
+        }
     }
 
     /**
@@ -147,6 +357,7 @@ class SofiaWallpaperService : WallpaperService() {
     companion object {
         private const val TAG = "SofiaWallpaper"
         private const val FRAME_NANOS = 1_000_000_000L / 30
-        private const val DOUBLE_TAP_MS = 400L
+        private const val DOUBLE_TAP_MS = 350L
+        private const val CACHE = 3
     }
 }

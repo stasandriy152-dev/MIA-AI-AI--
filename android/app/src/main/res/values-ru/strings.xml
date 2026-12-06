@@ -251,10 +251,10 @@
     <string name="phone_control_service_label">Sofia AI — управление голосом</string>
     <string name="phone_control_service_desc">Позволяет Софии по твоей голосовой просьбе открывать приложения, возвращаться на главный экран, нажимать «Назад» и показывать недавние приложения. София не читает экран и не собирает данные.</string>
     <string name="wallpaper_label">София</string>
-    <string name="wallpaper_description">3D-София на главном экране: дышит, двигается, здоровается. Коснись — помашет, дважды — голосовой режим.</string>
+    <string name="wallpaper_description">София из твоих фото на главном экране: дышит, моргает, меняет позы. Коснись лица — улыбнётся и подмигнёт, пустого места — сменит позу, дважды — поздоровается.</string>
     <string name="wallpaper_title">София на главном экране</string>
     <string name="wallpaper_button">Установить Софию на обои</string>
-    <string name="wallpaper_hint">Живые обои: коснись пустого места, и София помашет, коснись дважды, чтобы поговорить. Когда обоев не видно, они не работают и не тратят батарею.</string>
+    <string name="wallpaper_hint">Живые обои из фото Софии: коснись лица, и она улыбнётся, пустого места — сменит позу, дважды — поздоровается. Когда обоев не видно, они не работают и не тратят батарею.</string>
     <string name="wallpaper_unavailable">На этом телефоне нельзя открыть выбор живых обоев</string>
     <string name="wake_channel">Слово «София»</string>
     <string name="wake_notification">Скажи «София», и я отвечу</string>
@@ -316,4 +316,22 @@
     <string name="messages_access_hint">Скажи «Соня, что мне писали?» — она прочитает сообщения из Телеграма, Вайбера, СМС и поможет ответить (перед отправкой переспросит). Найди «Sofia AI» в списке и включи.</string>
     <string name="announce_messages">Читать новые сообщения вслух</string>
     <string name="announce_messages_hint">Когда приходит сообщение, София говорит, кто и что написал (не в беззвучном режиме и не во сне).</string>
+    <string name="wp_settings_title">Настройки живых обоев</string>
+    <string name="wp_auto">Автоматические анимации</string>
+    <string name="wp_touch">Реакция на касания</string>
+    <string name="wp_double_tap_greets">Двойное касание: приветствие (выключено — голосовой режим)</string>
+    <string name="wp_saver">Экономия батареи</string>
+    <string name="wp_saver_hint">15 кадров в секунду вместо 30. Включается и сам в режиме энергосбережения Android или когда телефон нагрелся.</string>
+    <string name="wp_speed">Скорость анимаций</string>
+    <string name="wp_intensity">Интенсивность движений</string>
+    <string name="wp_zoom">Масштаб Софии</string>
+    <string name="wp_position">Положение (выше / ниже)</string>
+    <string name="wp_change_every">Менять позу</string>
+    <string name="wp_change_never">никогда</string>
+    <string name="wp_change_20s">20 с</string>
+    <string name="wp_change_45s">45 с</string>
+    <string name="wp_change_2m">2 мин</string>
+    <string name="wp_change_5m">5 мин</string>
+    <string name="wp_poses">Позы и образы</string>
+    <string name="wp_poses_hint">Коснись фото, чтобы включить или выключить его. Комната — часть самих фото, поэтому фон отдельно не меняется.</string>
 </resources>

@@ -156,6 +156,13 @@
             </intent-filter>
         </service>
 
+        <!-- Settings of the live wallpaper (also opened by the gear in the system wallpaper picker). -->
+        <activity
+            android:name=".wallpaper.WallpaperSettingsActivity"
+            android:exported="true"
+            android:label="@string/wp_settings_title"
+            android:theme="@style/Theme.Mia" />
+
         <!-- Sofia's live photo as a live wallpaper on the home screen. -->
         <service
             android:name=".wallpaper.SofiaWallpaperService"

@@ -251,10 +251,10 @@
     <string name="phone_control_service_label">Sofia AI — керування голосом</string>
     <string name="phone_control_service_desc">Дозволяє Софії за твоїм голосовим проханням відкривати додатки, повертатися на головний екран, натискати «Назад» і показувати недавні додатки. Софія не читає вміст екрана й не збирає дані.</string>
     <string name="wallpaper_label">Софія</string>
-    <string name="wallpaper_description">3D-Софія на головному екрані: дихає, рухається, вітається. Торкнись — помахає, двічі — голосовий режим.</string>
+    <string name="wallpaper_description">Софія з твоїх фото на головному екрані: дихає, моргає, змінює пози. Торкнись обличчя — усміхнеться й підморгне, порожнього місця — змінить позу, двічі — привітається.</string>
     <string name="wallpaper_title">Софія на головному екрані</string>
     <string name="wallpaper_button">Встановити Софію на шпалери</string>
-    <string name="wallpaper_hint">Живі шпалери: торкнись порожнього місця на екрані, і Софія помахає, торкнись двічі, щоб поговорити. Коли шпалер не видно, вони не працюють і не витрачають батарею.</string>
+    <string name="wallpaper_hint">Живі шпалери з фото Софії: торкнись обличчя, і вона усміхнеться, порожнього місця — змінить позу, двічі — привітається. Коли шпалер не видно, вони не працюють і не витрачають батарею.</string>
     <string name="wallpaper_unavailable">На цьому телефоні не можна відкрити вибір живих шпалер</string>
     <string name="wake_channel">Слово «Софіє»</string>
     <string name="wake_notification">Скажи «Софіє», і я відповім</string>
@@ -316,4 +316,22 @@
     <string name="messages_access_hint">Скажи «Соню, що мені писали?» — вона прочитає повідомлення з Телеграму, Вайберу, СМС і допоможе відповісти (перед відправкою перепитає). Знайди «Sofia AI» у списку й увімкни.</string>
     <string name="announce_messages">Читати нові повідомлення вголос</string>
     <string name="announce_messages_hint">Коли приходить повідомлення, Софія вимовляє, хто й що написав (не в беззвучному режимі й не уві сні).</string>
+    <string name="wp_settings_title">Налаштування живих шпалер</string>
+    <string name="wp_auto">Автоматичні анімації</string>
+    <string name="wp_touch">Реакція на дотики</string>
+    <string name="wp_double_tap_greets">Подвійний дотик: привітання (вимкнено — голосовий режим)</string>
+    <string name="wp_saver">Економія батареї</string>
+    <string name="wp_saver_hint">15 кадрів на секунду замість 30. Вмикається й сам, коли увімкнено енергозбереження Android або телефон нагрівся.</string>
+    <string name="wp_speed">Швидкість анімацій</string>
+    <string name="wp_intensity">Інтенсивність рухів</string>
+    <string name="wp_zoom">Масштаб Софії</string>
+    <string name="wp_position">Положення (вище / нижче)</string>
+    <string name="wp_change_every">Змінювати позу</string>
+    <string name="wp_change_never">ніколи</string>
+    <string name="wp_change_20s">20 с</string>
+    <string name="wp_change_45s">45 с</string>
+    <string name="wp_change_2m">2 хв</string>
+    <string name="wp_change_5m">5 хв</string>
+    <string name="wp_poses">Пози й образи</string>
+    <string name="wp_poses_hint">Торкнись фото, щоб увімкнути чи вимкнути його. Кімната — частина самих фото, тому окремо фон не змінюється.</string>
 </resources>

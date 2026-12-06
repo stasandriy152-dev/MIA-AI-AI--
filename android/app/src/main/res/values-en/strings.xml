@@ -251,10 +251,10 @@
     <string name="phone_control_service_label">Sofia AI — voice control</string>
     <string name="phone_control_service_desc">Lets Sofia open apps, go to the home screen, press Back and show recent apps when you ask by voice. Sofia does not read the screen or collect data.</string>
     <string name="wallpaper_label">Sofia</string>
-    <string name="wallpaper_description">3D Sofia on your home screen: breathes, moves, says hello. Tap to make her wave, double-tap for voice mode.</string>
+    <string name="wallpaper_description">Sofia from her photos on your home screen: breathes, blinks, changes poses. Tap her face and she smiles and winks, tap elsewhere and she changes pose, double-tap and she says hello.</string>
     <string name="wallpaper_title">Sofia on the home screen</string>
     <string name="wallpaper_button">Set Sofia as wallpaper</string>
-    <string name="wallpaper_hint">Live wallpaper: tap an empty spot and Sofia waves, double-tap to talk. It stops completely while hidden, so it does not drain the battery.</string>
+    <string name="wallpaper_hint">Live wallpaper from Sofia\'s photos: tap her face and she smiles, tap an empty spot and she changes pose, double-tap and she says hello. It stops completely while hidden, so it does not drain the battery.</string>
     <string name="wallpaper_unavailable">This phone cannot open the live wallpaper picker</string>
     <string name="wake_channel">Wake word \"Sofia\"</string>
     <string name="wake_notification">Say \"Sofia\" and I\'ll answer</string>
@@ -316,4 +316,22 @@
     <string name="messages_access_hint">Say \"Sofia, what did I get?\" and she reads messages from Telegram, Viber, SMS and helps you reply (she asks before sending). Find \"Sofia AI\" in the list and turn it on.</string>
     <string name="announce_messages">Read new messages aloud</string>
     <string name="announce_messages_hint">When a message comes, Sofia says who wrote and what (not in silent mode or while asleep).</string>
+    <string name="wp_settings_title">Live wallpaper settings</string>
+    <string name="wp_auto">Automatic animations</string>
+    <string name="wp_touch">React to touches</string>
+    <string name="wp_double_tap_greets">Double tap: greeting (off = voice mode)</string>
+    <string name="wp_saver">Battery saver</string>
+    <string name="wp_saver_hint">15 frames a second instead of 30. Also turns on by itself in Android power saving mode or when the phone gets warm.</string>
+    <string name="wp_speed">Animation speed</string>
+    <string name="wp_intensity">Movement intensity</string>
+    <string name="wp_zoom">Sofia\'s size</string>
+    <string name="wp_position">Position (higher / lower)</string>
+    <string name="wp_change_every">Change pose</string>
+    <string name="wp_change_never">never</string>
+    <string name="wp_change_20s">20 s</string>
+    <string name="wp_change_45s">45 s</string>
+    <string name="wp_change_2m">2 min</string>
+    <string name="wp_change_5m">5 min</string>
+    <string name="wp_poses">Poses and outfits</string>
+    <string name="wp_poses_hint">Tap a photo to turn it on or off. The room is part of the photos, so the background can\'t be changed separately.</string>
 </resources>

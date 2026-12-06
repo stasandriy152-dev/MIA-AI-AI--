@@ -128,20 +128,39 @@ class LivePortrait private constructor(
     private val focusX: Float,
     private val focusY: Float,
     private val focusAt: Float,
+    /** Where a tap counts as "on her face", in photo pixels (left, top, right, bottom); null if unknown. */
+    val face: FloatArray? = null,
 ) {
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
 
-    fun draw(canvas: Canvas, width: Int, height: Int, f: PortraitFrame) {
+    val photoWidth: Int get() = base.width
+    val photoHeight: Int get() = base.height
+
+    /** Scale and top-left corner of the photo on a [width]x[height] view (before the sway). */
+    private fun layout(width: Int, height: Int, f: PortraitFrame, zoom: Float, shiftY: Float): FloatArray {
         val bw = base.width.toFloat(); val bh = base.height.toFloat()
-        // Cover the whole area, a little larger so the sway never shows an edge.
-        val scale = max(width / bw, height / bh) * 1.04f
+        // Cover the whole area, a little larger so the sway never shows an edge; zoom enlarges it further.
+        val scale = max(width / bw, height / bh) * 1.04f * zoom.coerceIn(1f, 2f)
         val sw = bw * scale; val sh = bh * scale
         // Focus point centred horizontally (plus parallax) and at focusAt of the height; never past the edges.
         val slackX = max(0f, sw - width)
         var left = width / 2f - focusX * scale + f.parallax * slackX * 0.35f
         left = left.coerceIn(width - sw, 0f)
-        var top = height * focusAt - focusY * scale
+        var top = height * (focusAt + shiftY) - focusY * scale
         top = top.coerceIn(height - sh, 0f)
+        return floatArrayOf(scale, left, top)
+    }
+
+    /** A point of the view in photo pixels (ignores the small sway): for "did the tap hit her face". */
+    fun toPhoto(x: Float, y: Float, width: Int, height: Int, f: PortraitFrame, zoom: Float = 1f, shiftY: Float = 0f): Pair<Float, Float> {
+        val (scale, left, top) = layout(width, height, f, zoom, shiftY)
+        return Pair((x - left) / scale, (y - top) / scale)
+    }
+
+    fun draw(canvas: Canvas, width: Int, height: Int, f: PortraitFrame, alpha: Int = 255, zoom: Float = 1f, shiftY: Float = 0f) {
+        val bh = base.height.toFloat()
+        val (scale, left, top) = layout(width, height, f, zoom, shiftY)
+        paint.alpha = alpha.coerceIn(0, 255)
 
         canvas.save()
         canvas.translate(left, top)
@@ -182,10 +201,13 @@ class LivePortrait private constructor(
         fun isBundled(context: Context, photo: String): Boolean =
             runCatching { context.assets.list("portrait/$photo")?.contains("portrait.json") == true }.getOrDefault(false)
 
-        /** Loads one photo and its patches. Slow (decodes ~1-2 MP of images): call it off the main thread. */
-        fun load(context: Context, photo: String): LivePortrait? = runCatching {
+        /**
+         * Loads one photo and its patches. Slow (decodes ~1-2 MP of images): call it off the main thread.
+         * [root] is the assets folder that holds the photo folders (the live wallpaper keeps its poses elsewhere).
+         */
+        fun load(context: Context, photo: String, root: String = "portrait"): LivePortrait? = runCatching {
             val am = context.assets
-            val dir = "portrait/$photo"
+            val dir = "$root/$photo"
             val meta = JSONObject(am.open("$dir/portrait.json").bufferedReader().use { it.readText() })
             fun bmp(name: String): Bitmap = am.open("$dir/$name").use { BitmapFactory.decodeStream(it) }
                 ?: throw IllegalStateException("$name not decoded")
@@ -198,6 +220,7 @@ class LivePortrait private constructor(
             }
             val pivot = meta.getJSONArray("pivot")
             val focus = meta.getJSONArray("focus")
+            val faceBox = meta.optJSONArray("face")?.let { a -> FloatArray(4) { a.getDouble(it).toFloat() } }
             LivePortrait(
                 base = bmp("base.jpg"),
                 mouth = patches("mouth"),
@@ -209,6 +232,7 @@ class LivePortrait private constructor(
                 focusX = focus.getDouble(0).toFloat(),
                 focusY = focus.getDouble(1).toFloat(),
                 focusAt = meta.optDouble("focus_at", 0.42).toFloat(),
+                face = faceBox,
             )
         }.onFailure { Log.w("SofiaPortrait", "live photo not loaded: ${it.message}") }.getOrNull()
     }
@@ -222,6 +246,15 @@ class LivePortrait private constructor(
  */
 class PortraitAnimator(seed: Long = System.nanoTime()) {
     val frame = PortraitFrame()
+    /** How big the sway and breathing are (0 = still photo, 1 = normal, up to 1.5). */
+    var intensity = 1f
+    /** How fast everything moves (0.5 .. 1.5). */
+    var speed = 1f
+    /** Whether this photo may blink / smile (a photo with closed eyes or a hidden mouth must not). */
+    var canBlink = true
+    var canSmile = true
+    /** A wink right now (a reaction to a tap), if the photo can blink. */
+    fun wink() { if (canBlink && winkT < 0f && blinkT < 0f) winkT = 0f }
     private val rnd = Random(seed)
     private var t = 0f
     private var nextBlink = 1.5f
@@ -237,7 +270,7 @@ class PortraitAnimator(seed: Long = System.nanoTime()) {
     private var nextWink = 6f
 
     fun update(
-        dt: Float,
+        rawDt: Float,
         lip: LipFrame,
         speaking: Boolean,
         parallax: Float = 0f,
@@ -245,9 +278,10 @@ class PortraitAnimator(seed: Long = System.nanoTime()) {
         listening: Boolean = false,
         thinking: Boolean = false,
     ) {
+        val dt = rawDt * speed
         t += dt
         // Blink every 2-6 s, ~0.16 s long, sometimes twice in a row.
-        if (blinkT < 0f && t >= nextBlink) { blinkT = 0f }
+        if (blinkT < 0f && t >= nextBlink && canBlink && winkT < 0f) { blinkT = 0f }
         if (blinkT >= 0f) {
             blinkT += dt
             val d = BLINK_S
@@ -274,13 +308,13 @@ class PortraitAnimator(seed: Long = System.nanoTime()) {
         tiltVel += ((tiltTarget - tilt) * 18f - tiltVel * 7f) * dt
         tilt += tiltVel * dt
         val amp = if (speaking) 0.9f else 0.5f
-        frame.swayDeg = tilt + amp * (0.6f * sin(t * 0.9f) + 0.4f * sin(t * 0.37f + 1.3f))
+        frame.swayDeg = intensity * (tilt + amp * (0.6f * sin(t * 0.9f) + 0.4f * sin(t * 0.37f + 1.3f)))
         // Smile for happy / flirty moods while she is not talking.
-        val smileTarget = if (!speaking && (mood == Mood.HAPPY || mood == Mood.FLIRTY)) 1f else 0f
+        val smileTarget = if (canSmile && !speaking && (mood == Mood.HAPPY || mood == Mood.FLIRTY)) 1f else 0f
         smile += (smileTarget - smile) * (1f - exp(-dt * 4f))
         frame.smile = smile
         // A wink every ~6-12 s when flirty (not during a blink or while talking).
-        if (mood == Mood.FLIRTY && !speaking && winkT < 0f && blinkT < 0f && t >= nextWink) winkT = 0f
+        if (canBlink && mood == Mood.FLIRTY && !speaking && winkT < 0f && blinkT < 0f && t >= nextWink) winkT = 0f
         if (winkT >= 0f) {
             winkT += dt
             val hold = 0.35f
@@ -291,7 +325,7 @@ class PortraitAnimator(seed: Long = System.nanoTime()) {
             }
             if (winkT > 0.1f + hold + 0.12f) { winkT = -1f; frame.wink = 0f; nextWink = t + 6f + rnd.nextFloat() * 6f }
         }
-        frame.breath = sin(t * 1.6f)
+        frame.breath = intensity * sin(t * 1.6f)
         frame.parallax += (parallax - frame.parallax) * (1f - exp(-dt * 6f))
     }
 

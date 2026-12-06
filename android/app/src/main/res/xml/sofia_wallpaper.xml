@@ -2,4 +2,5 @@
 <wallpaper xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/wallpaper_description"
     android:thumbnail="@drawable/sofia_wallpaper_thumb"
+    android:settingsActivity="com.mia.ai.wallpaper.WallpaperSettingsActivity"
     android:showMetadataInPreview="true" />

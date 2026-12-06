@@ -486,6 +486,12 @@ private fun WallpaperRow() {
         OutlinedButton(onClick = { com.mia.ai.wallpaper.WallpaperSetup.open(context) }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.wallpaper_button))
         }
+        OutlinedButton(
+            onClick = {
+                context.startActivity(android.content.Intent(context, com.mia.ai.wallpaper.WallpaperSettingsActivity::class.java))
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(stringResource(R.string.wp_settings_title)) }
         Text(stringResource(R.string.wallpaper_hint), color = p.textSecondary, style = MaterialTheme.typography.bodySmall)
     }
 }
