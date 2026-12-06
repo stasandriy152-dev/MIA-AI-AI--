@@ -131,7 +131,7 @@ class PhoneActions(private val context: Context) {
             putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, seconds != null)
         }
 
-    private fun global(action: Int, ok: String): String {
+    private suspend fun global(action: Int, ok: String): String {
         val service = SofiaAccessibilityService.instance
         if (service == null) {
             // Without phone control the home screen can still be shown while Sofia herself is on screen.
@@ -142,7 +142,7 @@ class PhoneActions(private val context: Context) {
             return "Not possible yet. $ASK_ACCESSIBILITY"
         }
         // Some phones ignore the first request right after an app opened: try once more.
-        return if (service.performGlobalAction(action) || run { Thread.sleep(250); service.performGlobalAction(action) }) ok
+        return if (service.performGlobalAction(action) || run { kotlinx.coroutines.delay(250); service.performGlobalAction(action) }) ok
         else "The phone refused this action."
     }
 

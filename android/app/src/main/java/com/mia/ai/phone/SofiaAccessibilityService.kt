@@ -12,6 +12,8 @@ class SofiaAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        // Android brings phone control back after it closed Sofia or after a restart: bring her ears back too.
+        com.mia.ai.assistant.WakeWordService.startIfEnabled(this)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}

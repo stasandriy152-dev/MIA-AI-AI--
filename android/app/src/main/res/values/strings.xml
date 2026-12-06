@@ -279,4 +279,10 @@
     <string name="my_voice_forget">Вимкнути</string>
     <string name="wake_notification_asleep">Сплю. Скажи «Соню, прокинься», щоб розбудити</string>
     <string name="wake_up_action">Розбудити</string>
+    <string name="wake_alert_channel">Софія не чує</string>
+    <string name="wake_resume">Я перестала слухати, бо телефон закрив мене. Торкнись тут, щоб я знову чула «Соню».</string>
+    <string name="wake_call_failed_network">Я почула тебе, але не змогла з\'єднатися з сервером. Перевір інтернет і скажи «Соню» ще раз.</string>
+    <string name="wake_call_failed_setup">Я почула тебе, але сервер не налаштований. Відкрий налаштування Софії й перевір адресу та токен сервера.</string>
+    <string name="wake_call_failed_limit">Я почула тебе, але безкоштовний ліміт Gemini на зараз вичерпано. Спробуй трохи пізніше.</string>
+    <string name="wake_call_failed_mic">Я почула тебе, але мікрофон зайнятий іншим додатком. Спробуй ще раз.</string>
 </resources>
