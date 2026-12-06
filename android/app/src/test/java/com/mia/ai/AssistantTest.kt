@@ -61,7 +61,7 @@ class AssistantTest {
         val print = Voiceprint.fromSamples(me)
         assertTrue(Voiceprint.matches(print, floatArrayOf(0.95f, 0.05f, 0.05f)))
         assertFalse(Voiceprint.matches(print, floatArrayOf(0f, 1f, 0f)))
-        assertTrue(print.threshold in 0.35f..0.65f)
+        assertTrue(print.threshold in 0.2f..0.4f)
     }
 
     @Test fun contactNamesWithUkrainianEndings() {
