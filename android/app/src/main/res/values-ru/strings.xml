@@ -285,4 +285,7 @@
     <string name="wake_call_failed_setup">Я услышала тебя, но сервер не настроен. Открой настройки Софии и проверь адрес и токен сервера.</string>
     <string name="wake_call_failed_limit">Я услышала тебя, но бесплатный лимит Gemini пока исчерпан. Попробуй чуть позже.</string>
     <string name="wake_call_failed_mic">Я услышала тебя, но микрофон занят другим приложением. Попробуй ещё раз.</string>
+    <string name="phone_control_stopped">Включено, но Android его остановил, поэтому София не может закрывать приложения. Нажми кнопку, выключи «Sofia AI» и включи снова.</string>
+    <string name="phone_control_off_notice">Чтобы я могла закрывать и открывать приложения, включи управление телефоном. Нажми здесь и включи «Sofia AI».</string>
+    <string name="phone_control_stopped_notice">Android остановил моё управление телефоном, поэтому я не могу закрыть приложение. Нажми здесь, выключи «Sofia AI» и включи снова.</string>
 </resources>

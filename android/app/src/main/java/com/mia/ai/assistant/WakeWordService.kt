@@ -272,7 +272,12 @@ class WakeWordService : Service() {
         if (now - lastTrigger < 4000) return
         // Her name was (probably) said: wake the server now, while the voice is still being checked.
         if (!isAsleep(this)) warmUpServer()
-        print?.let { p ->
+        val cmd = quickCommand(json)
+        // "Соню, закрий / назад" only puts the phone on the home screen or one step back: harmless, so it
+        // skips the voice check (the voice is hard to recognise over a video's sound, which is exactly
+        // when the user wants to leave the app).
+        val harmless = (cmd == QuickCommand.HOME || cmd == QuickCommand.BACK) && !isAsleep(this)
+        if (!harmless) print?.let { p ->
             // The voice is known only at the end of a phrase: wait for it, then check it is the owner.
             if (!final) return
             // Too short to tell the voice (no vector): let it through rather than ignore the owner.
@@ -283,7 +288,6 @@ class WakeWordService : Service() {
                 if (sim < p.threshold) return
             } else Log.i(TAG, "no voice vector, accepting")
         }
-        val cmd = quickCommand(json)
         // Sleep mode: Sofia hears only "Соню, прокинься" (or "Соню, слухай").
         if (isAsleep(this)) {
             if (wakesUp(json)) { setAsleep(this, false); beep(android.media.ToneGenerator.TONE_PROP_BEEP2); lastTrigger = now }
@@ -323,16 +327,27 @@ class WakeWordService : Service() {
         (application as MiaApp).container.live.start(autoEnd = true)
     }
 
-    /** False when phone control is off: then Sofia answers by voice and explains how to turn it on. */
+    /**
+     * Goes home / back through phone control, trying twice (some phones ignore the first request).
+     * Without phone control it still tries to show the home screen and tells the user, with a low tone
+     * and a notification, that phone control needs turning on; a voice call wouldn't help then.
+     */
     private fun runQuick(cmd: QuickCommand): Boolean {
-        val svc = com.mia.ai.phone.SofiaAccessibilityService.instance ?: return false
-        val ok = svc.performGlobalAction(
-            if (cmd == QuickCommand.BACK) android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK
-            else android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME
-        )
+        val action = if (cmd == QuickCommand.BACK) android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK
+        else android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME
+        val svc = com.mia.ai.phone.SofiaAccessibilityService.instance
+        if (svc == null) {
+            Log.w(TAG, "quick command $cmd: phone control is off")
+            if (cmd == QuickCommand.HOME) com.mia.ai.phone.SofiaAccessibilityService.homeWithoutService(this)
+            beep(android.media.ToneGenerator.TONE_SUP_ERROR)
+            notifyPhoneControlOff(this)
+            return true
+        }
+        var ok = svc.performGlobalAction(action)
+        if (!ok) { SystemClock.sleep(250); ok = svc.performGlobalAction(action) }
         Log.i(TAG, "quick command $cmd: $ok")
-        if (ok) beep(android.media.ToneGenerator.TONE_PROP_ACK)
-        return ok
+        beep(if (ok) android.media.ToneGenerator.TONE_PROP_ACK else android.media.ToneGenerator.TONE_SUP_ERROR)
+        return true
     }
 
     private fun beep(tone: Int) = runCatching {
@@ -373,7 +388,11 @@ class WakeWordService : Service() {
         val WAKE_FORMS = listOf("софія", "софіє", "софію", "софійко", "софійка", "соня", "соню", "сонечко")
 
         /** Words for "close the app / go home" and "back" said right after her name. */
-        private val HOME_WORDS = listOf("закрий", "закрити", "вийди", "вийти", "додому", "згорни", "зверни", "виходь", "головний", "головну")
+        private val HOME_WORDS = listOf(
+            "закрий", "закрити", "закривай", "вийди", "вийти", "виходь",
+            "додому", "згорни", "згорнути", "зверни", "головний", "головну", "головна", "сховай", "прибери",
+            "закрой", "выйди", "выйти", "домой", "главный",
+        )
         private val BACK_WORDS = listOf("назад")
         /** "Соню, спи / не слухай / помовч" → sleep mode; "Соню, прокинься / слухай" → back. */
         private val SLEEP_WORDS = listOf("спи", "засинай", "поспи", "відпочинь", "помовч", "замовкни", "мовчи", "відпочивай")
@@ -444,6 +463,19 @@ class WakeWordService : Service() {
 
         fun start(context: Context): Boolean =
             runCatching { ContextCompat.startForegroundService(context, Intent(context, WakeWordService::class.java)) }.isSuccess
+        /** "Phone control is off (or stopped by Android): tap to turn it on." Opens Accessibility settings. */
+        fun notifyPhoneControlOff(context: Context) {
+            val stopped = com.mia.ai.phone.SofiaAccessibilityService.enabledInSettings(context)
+            notifyAlert(
+                context,
+                context.getString(if (stopped) R.string.phone_control_stopped_notice else R.string.phone_control_off_notice),
+                PendingIntent.getActivity(
+                    context, 8, Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
+        }
+
         /** "Sofia stopped listening — tap to turn it back on." */
         fun postResumeNotice(context: Context) = notifyAlert(context,
             context.getString(R.string.wake_resume),
