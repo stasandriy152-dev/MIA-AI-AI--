@@ -50,6 +50,10 @@ interface LiveProtocol {
     fun parse(text: String): List<LiveEvent>
     /** Answer to a [LiveEvent.ToolCall]. */
     fun toolResult(id: String, name: String, result: String): List<String>
+    /** A camera picture (JPEG) Sofia should look at. */
+    fun image(jpeg: ByteArray): List<String>
+    /** How often camera pictures are sent while the camera is on. */
+    val frameIntervalMs: Long
 }
 
 /** JSON schema of a tool's arguments (Gemini uses upper-case OpenAPI type names). */
@@ -150,6 +154,20 @@ class GeminiLiveProtocol(
         buildJsonObject { putJsonObject("realtimeInput") { put("text", text) } }.toString()
     )
 
+    // Gemini Live takes a video stream as separate JPEG frames (about one per second).
+    override fun image(jpeg: ByteArray): List<String> = listOf(
+        buildJsonObject {
+            putJsonObject("realtimeInput") {
+                putJsonObject("video") {
+                    put("mimeType", "image/jpeg")
+                    put("data", b64(jpeg))
+                }
+            }
+        }.toString()
+    )
+
+    override val frameIntervalMs = 1000L
+
     // Gemini has no "cancel" message: the controller flushes the speaker and drops the rest of this reply.
     override fun interrupt(): List<String> = emptyList()
 
@@ -218,6 +236,25 @@ class OpenAiRealtimeProtocol : LiveProtocol {
     )
 
     override val micRate = 24_000
+
+    // Realtime keeps every picture in the conversation, so far fewer are sent.
+    override fun image(jpeg: ByteArray): List<String> = listOf(
+        buildJsonObject {
+            put("type", "conversation.item.create")
+            putJsonObject("item") {
+                put("type", "message")
+                put("role", "user")
+                putJsonArray("content") {
+                    add(buildJsonObject {
+                        put("type", "input_image")
+                        put("image_url", "data:image/jpeg;base64," + b64(jpeg))
+                    })
+                }
+            }
+        }.toString()
+    )
+
+    override val frameIntervalMs = 4000L
 
     override fun request(ticket: LiveTicket): Request =
         Request.Builder().url(ticket.wsUrl).header("Authorization", "Bearer ${ticket.token}").build()

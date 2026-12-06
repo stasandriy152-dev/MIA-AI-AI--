@@ -78,6 +78,10 @@ class MainActivity : AppCompatActivity() {
             openVoiceRequest++
             if (hasMic()) (application as MiaApp).container.live.start(autoEnd = true)
         }
+        if (intent?.getBooleanExtra(EXTRA_OPEN_VOICE, false) == true) {
+            intent.removeExtra(EXTRA_OPEN_VOICE)
+            openVoiceRequest++
+        }
         if (intent?.getBooleanExtra(NotificationHelper.EXTRA_OPEN_CHAT, false) == true) {
             intent.removeExtra(NotificationHelper.EXTRA_OPEN_CHAT)
             openChatRequest++
@@ -87,5 +91,7 @@ class MainActivity : AppCompatActivity() {
     companion object {
         /** Open the voice screen and start a live conversation (assistant button). */
         const val EXTRA_START_LIVE = "com.mia.ai.START_LIVE"
+        /** Open the voice screen without starting a new call (camera during a call). */
+        const val EXTRA_OPEN_VOICE = "com.mia.ai.OPEN_VOICE"
     }
 }

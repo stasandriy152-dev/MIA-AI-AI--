@@ -337,6 +337,7 @@ private fun VoiceSection(vm: SettingsViewModel, s: AppSettings) {
                 SwitchRow(stringResource(R.string.live_economy), s.liveEconomy, stringResource(R.string.live_economy_hint)) { v -> vm.update { it.copy(liveEconomy = v) } }
             }
             PhoneControlRow()
+            MessagesRow()
             AssistantRows(vm, s)
         }
         SwitchRow(stringResource(R.string.auto_speak), s.autoSpeak, stringResource(R.string.auto_speak_hint)) { v -> vm.update { it.copy(autoSpeak = v) } }
@@ -555,6 +556,43 @@ private fun PhoneControlRow() {
             }
         }
         Text(stringResource(R.string.phone_control_hint), color = p.textSecondary, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** Notification access for reading and answering messages, and "read new messages aloud". */
+@Composable
+private fun MessagesRow() {
+    val p = LocalMiaPalette.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val skills = remember { (context.applicationContext as com.mia.ai.MiaApp).container.skills }
+    var enabled by remember { mutableStateOf(com.mia.ai.skills.SofiaNotificationListener.isEnabled(context)) }
+    var announce by remember { mutableStateOf(skills.announceMessages) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) enabled = com.mia.ai.skills.SofiaNotificationListener.isEnabled(context)
+        }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.messages_access), color = p.textPrimary)
+        Text(
+            stringResource(if (enabled) R.string.messages_access_on else R.string.messages_access_off),
+            color = if (enabled) p.online else p.textSecondary, style = MaterialTheme.typography.bodyMedium,
+        )
+        if (!enabled) {
+            OutlinedButton(onClick = { com.mia.ai.skills.SofiaNotificationListener.openSettings(context) }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.messages_access_button))
+            }
+        }
+        Text(stringResource(R.string.messages_access_hint), color = p.textSecondary, style = MaterialTheme.typography.bodySmall)
+        if (enabled) {
+            SwitchRow(stringResource(R.string.announce_messages), announce, stringResource(R.string.announce_messages_hint)) { v ->
+                announce = v
+                skills.announceMessages = v
+            }
+        }
     }
 }
 
