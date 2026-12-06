@@ -26,6 +26,9 @@ class AssistantTest {
         assertEquals(WakeWordService.QuickCommand.HOME, WakeWordService.quickCommand("""{"text" : "софіє вийди"}"""))
         assertEquals(WakeWordService.QuickCommand.HOME, WakeWordService.quickCommand("""{"text" : "соню на головний екран"}"""))
         assertEquals(WakeWordService.QuickCommand.BACK, WakeWordService.quickCommand("""{"text" : "соня назад"}"""))
+        assertEquals(WakeWordService.QuickCommand.HOME, WakeWordService.quickCommand("""{"text" : "соню закривай"}"""))
+        assertEquals(WakeWordService.QuickCommand.HOME, WakeWordService.quickCommand("""{"text" : "соню сховай це"}"""))
+        assertEquals(WakeWordService.QuickCommand.HOME, WakeWordService.quickCommand("""{"text" : "соня закрой"}"""))
         assertEquals(null, WakeWordService.quickCommand("""{"partial" : "соню"}"""))
         assertEquals(WakeWordService.QuickCommand.SLEEP, WakeWordService.quickCommand("""{"text" : "соню не слухай"}"""))
         assertEquals(WakeWordService.QuickCommand.SLEEP, WakeWordService.quickCommand("""{"text" : "соню спи"}"""))
@@ -61,7 +64,7 @@ class AssistantTest {
         val print = Voiceprint.fromSamples(me)
         assertTrue(Voiceprint.matches(print, floatArrayOf(0.95f, 0.05f, 0.05f)))
         assertFalse(Voiceprint.matches(print, floatArrayOf(0f, 1f, 0f)))
-        assertTrue(print.threshold in 0.35f..0.65f)
+        assertTrue(print.threshold in 0.2f..0.4f)
     }
 
     @Test fun contactNamesWithUkrainianEndings() {
