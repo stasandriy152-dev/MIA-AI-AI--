@@ -284,7 +284,7 @@
     <string name="my_voice_again">Записати ще раз</string>
     <string name="my_voice_forget">Вимкнути</string>
     <string name="wardrobe_title">Гардероб Софії</string>
-    <string name="wardrobe_hint">Колір плаття змінюється і в застосунку, і на живих шпалерах.</string>
+    <string name="wardrobe_hint">Колір плаття й волосся змінюється і в застосунку, і на живих шпалерах. Саму зачіску змінити не можна: вона частина 3D-моделі.</string>
     <string name="outfit_wine">Бордове</string>
     <string name="outfit_black">Чорне</string>
     <string name="outfit_emerald">Смарагдове</string>
@@ -293,4 +293,21 @@
     <string name="outfit_white">Біле</string>
     <string name="wake_notification_asleep">Сплю. Скажи «Соню, прокинься», щоб розбудити</string>
     <string name="wake_up_action">Розбудити</string>
+    <string name="outfit_red">Червоне</string>
+    <string name="outfit_coral">Коралове</string>
+    <string name="outfit_lavender">Лавандове</string>
+    <string name="outfit_purple">Фіолетове</string>
+    <string name="outfit_sky">Блакитне</string>
+    <string name="outfit_mint">М\'ятне</string>
+    <string name="outfit_mustard">Гірчичне</string>
+    <string name="outfit_beige">Бежеве</string>
+    <string name="outfit_chocolate">Шоколадне</string>
+    <string name="outfit_grey">Сіре</string>
+    <string name="hair_title">Колір волосся</string>
+    <string name="hair_natural">Як є</string>
+    <string name="hair_black">Чорне</string>
+    <string name="hair_chestnut">Каштанове</string>
+    <string name="hair_copper">Руде</string>
+    <string name="hair_blonde">Блонд</string>
+    <string name="hair_platinum">Платина</string>
 </resources>

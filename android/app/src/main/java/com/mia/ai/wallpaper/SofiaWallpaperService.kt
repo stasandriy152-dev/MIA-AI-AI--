@@ -42,7 +42,7 @@ import com.mia.ai.ui.avatar.SOFIA_MODEL_ASSET
 import com.mia.ai.ui.avatar.SOFIA_STAGE_ASSET
 import com.mia.ai.ui.avatar.OutfitApplier
 import com.mia.ai.ui.avatar.SofiaClip
-import com.mia.ai.ui.avatar.SofiaOutfit
+import com.mia.ai.ui.avatar.SofiaLook
 import com.mia.ai.ui.avatar.SofiaWardrobe
 import com.mia.ai.voice.LipFrame
 import java.nio.ByteBuffer
@@ -304,8 +304,8 @@ class SofiaWallpaperService : WallpaperService() {
         }
 
         /** Same wardrobe as in the app: decode off the main thread, swap the texture on it. */
-        private fun applyOutfit(outfit: SofiaOutfit) {
-            if (outfit == SofiaOutfit.WINE && !outfitSwapped) return
+        private fun applyOutfit(outfit: SofiaLook) {
+            if (outfit.isDefault && !outfitSwapped) return
             thread(name = "sofia-wallpaper-outfit") {
                 val bmp = SofiaWardrobe.decode(this@SofiaWallpaperService, outfit) ?: return@thread
                 main.post {

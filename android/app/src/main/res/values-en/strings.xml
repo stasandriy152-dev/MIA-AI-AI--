@@ -284,7 +284,7 @@
     <string name="my_voice_again">Record again</string>
     <string name="my_voice_forget">Turn off</string>
     <string name="wardrobe_title">Sofia\'s wardrobe</string>
-    <string name="wardrobe_hint">The dress colour changes in the app and on the live wallpaper.</string>
+    <string name="wardrobe_hint">Dress and hair colour change both in the app and on the live wallpaper. The hairstyle itself can\'t change: it is part of the 3D model.</string>
     <string name="outfit_wine">Wine</string>
     <string name="outfit_black">Black</string>
     <string name="outfit_emerald">Emerald</string>
@@ -293,4 +293,21 @@
     <string name="outfit_white">White</string>
     <string name="wake_notification_asleep">Sleeping. Say \"Sonya, wake up\" to wake me</string>
     <string name="wake_up_action">Wake up</string>
+    <string name="outfit_red">Red</string>
+    <string name="outfit_coral">Coral</string>
+    <string name="outfit_lavender">Lavender</string>
+    <string name="outfit_purple">Purple</string>
+    <string name="outfit_sky">Sky blue</string>
+    <string name="outfit_mint">Mint</string>
+    <string name="outfit_mustard">Mustard</string>
+    <string name="outfit_beige">Beige</string>
+    <string name="outfit_chocolate">Chocolate</string>
+    <string name="outfit_grey">Grey</string>
+    <string name="hair_title">Hair colour</string>
+    <string name="hair_natural">Natural</string>
+    <string name="hair_black">Black</string>
+    <string name="hair_chestnut">Chestnut</string>
+    <string name="hair_copper">Copper</string>
+    <string name="hair_blonde">Blonde</string>
+    <string name="hair_platinum">Platinum</string>
 </resources>

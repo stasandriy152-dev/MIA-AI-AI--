@@ -1,7 +1,8 @@
-"""Builds Sofia's wardrobe: one base-colour texture per dress colour (assets/wardrobe/<id>.jpg).
-
-Starts from the base colour atlas inside sofia.glb (wine dress) and recolours only the dress texels,
-multiplying the knit/fold detail onto the new colour. The app swaps the model's baseColorMap at runtime.
+"""Builds Sofia's wardrobe assets: the base colour atlas (assets/wardrobe/wine.jpg) and two masks,
+dress_mask.png and hair_mask.png. The app recolours dress and hair on the phone (SofiaWardrobe.decode) with
+the same formula as below, multiplying the knit/fold and strand detail onto the new colour, and swaps the
+model's baseColorMap at runtime. Prints the reference brightness values used by the app (DRESS_REF, HAIR_REF).
+Pass --previews to also write a JPEG per dress colour for checking.
 
 Usage: python3 make_wardrobe.py sofia.glb out_dir
 """
@@ -10,7 +11,7 @@ import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
 from enhance_sofia import read_glb
-from silk_hair import gblur
+from silk_hair import gblur, hair_mask
 
 OUTFITS = {  # id: mid colour of the fabric (linear-ish sRGB 0..1); None = keep as in the GLB
     'wine': None,
@@ -36,8 +37,14 @@ def main(src, out_dir):
     near = gblur(big.astype(np.float32), 8) > 0.03
     dress = np.clip(gblur((near & (wine > 0)).astype(np.float32), 0.8), 0, 1)
     ref = float(np.median(lum[dress > 0.5]))
+    hm = hair_mask(a) * (1 - np.clip(dress * 3, 0, 1))
+    print('DRESS_REF', ref, 'HAIR_REF', float(np.median(lum[hm > 0.5])))
     os.makedirs(out_dir, exist_ok=True)
+    Image.fromarray((dress * 255).astype(np.uint8)).save(os.path.join(out_dir, 'dress_mask.png'), optimize=True)
+    Image.fromarray((hm * 255).astype(np.uint8)).save(os.path.join(out_dir, 'hair_mask.png'), optimize=True)
     for oid, mid in OUTFITS.items():
+        if mid is not None and '--previews' not in sys.argv:
+            continue
         if mid is None:
             out = a
         else:

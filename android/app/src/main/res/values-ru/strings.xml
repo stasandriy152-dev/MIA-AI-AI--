@@ -284,7 +284,7 @@
     <string name="my_voice_again">Записать ещё раз</string>
     <string name="my_voice_forget">Выключить</string>
     <string name="wardrobe_title">Гардероб Софии</string>
-    <string name="wardrobe_hint">Цвет платья меняется и в приложении, и на живых обоях.</string>
+    <string name="wardrobe_hint">Цвет платья и волос меняется и в приложении, и на живых обоях. Саму причёску изменить нельзя: она часть 3D-модели.</string>
     <string name="outfit_wine">Бордовое</string>
     <string name="outfit_black">Чёрное</string>
     <string name="outfit_emerald">Изумрудное</string>
@@ -293,4 +293,21 @@
     <string name="outfit_white">Белое</string>
     <string name="wake_notification_asleep">Сплю. Скажи «Соня, проснись», чтобы разбудить</string>
     <string name="wake_up_action">Разбудить</string>
+    <string name="outfit_red">Красное</string>
+    <string name="outfit_coral">Коралловое</string>
+    <string name="outfit_lavender">Лавандовое</string>
+    <string name="outfit_purple">Фиолетовое</string>
+    <string name="outfit_sky">Голубое</string>
+    <string name="outfit_mint">Мятное</string>
+    <string name="outfit_mustard">Горчичное</string>
+    <string name="outfit_beige">Бежевое</string>
+    <string name="outfit_chocolate">Шоколадное</string>
+    <string name="outfit_grey">Серое</string>
+    <string name="hair_title">Цвет волос</string>
+    <string name="hair_natural">Как есть</string>
+    <string name="hair_black">Чёрные</string>
+    <string name="hair_chestnut">Каштановые</string>
+    <string name="hair_copper">Рыжие</string>
+    <string name="hair_blonde">Блонд</string>
+    <string name="hair_platinum">Платина</string>
 </resources>
