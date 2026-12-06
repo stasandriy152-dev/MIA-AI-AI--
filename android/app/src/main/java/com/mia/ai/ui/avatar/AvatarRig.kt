@@ -103,7 +103,7 @@ class AvatarRig(engine: Engine, private val instance: FilamentInstance, greetOnS
             Framing.HALF -> 0.66f * height to headPos[1] - 0.22f * height
             Framing.FULL -> 1.12f * height to bottom + 0.5f * height
         }
-        val focal = 50.0
+        val focal = SofiaLook.LENS_MM
         val tanHalf = 12f / focal.toFloat() // 24 mm sensor height
         val distance = (visible / 2f) / tanHalf / zoom.coerceIn(MIN_ZOOM, MAX_ZOOM)
         val target = floatArrayOf(headPos[0], targetY + lift * height, headPos[2])
@@ -202,8 +202,8 @@ class AvatarRig(engine: Engine, private val instance: FilamentInstance, greetOnS
             val c = asset.boundingBox.center
             val h = asset.boundingBox.halfExtent
             val height = max(0.1f, h[1] * 2f)
-            camera.focalLength = 50.0
-            val distance = (height * 1.15f / 2f) / (12f / 50f)
+            camera.focalLength = SofiaLook.LENS_MM
+            val distance = (height * 1.15f / 2f) / (12f / SofiaLook.LENS_MM.toFloat())
             camera.near = max(0.01f, distance * 0.05f)
             camera.far = distance * 20f
             camera.lookAt(Float3(c[0], c[1], c[2] + distance), Float3(c[0], c[1], c[2]), Float3(0f, 1f, 0f))
