@@ -286,8 +286,7 @@
     <string name="avatar_mode_title">Як показувати Софію</string>
     <string name="avatar_mode_portrait">Живе фото</string>
     <string name="avatar_mode_full">Повний зріст</string>
-    <string name="avatar_mode_3d">3D-модель</string>
-    <string name="avatar_mode_hint">Живе фото кліпає і рухає губами, коли Софія говорить. Гардероб діє лише для 3D. Щоб шпалери перейшли між фото і 3D, встанови їх ще раз.</string>
+    <string name="avatar_mode_hint">Софія кліпає, рухає головою, усміхається і рухає губами, коли говорить. Діє і в застосунку, і на живих шпалерах.</string>
     <string name="wardrobe_title">Гардероб Софії</string>
     <string name="wardrobe_hint">Колір плаття змінюється і в застосунку, і на живих шпалерах.</string>
     <string name="outfit_wine">Бордове</string>

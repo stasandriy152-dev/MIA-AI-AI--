@@ -286,8 +286,7 @@
     <string name="avatar_mode_title">Как показывать Софию</string>
     <string name="avatar_mode_portrait">Живое фото</string>
     <string name="avatar_mode_full">В полный рост</string>
-    <string name="avatar_mode_3d">3D-модель</string>
-    <string name="avatar_mode_hint">Живое фото моргает и двигает губами, когда София говорит. Гардероб действует только для 3D. Чтобы обои переключились между фото и 3D, установите их ещё раз.</string>
+    <string name="avatar_mode_hint">София моргает, двигает головой, улыбается и двигает губами, когда говорит. Действует и в приложении, и на живых обоях.</string>
     <string name="wardrobe_title">Гардероб Софии</string>
     <string name="wardrobe_hint">Цвет платья меняется и в приложении, и на живых обоях.</string>
     <string name="outfit_wine">Бордовое</string>

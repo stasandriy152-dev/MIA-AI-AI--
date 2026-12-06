@@ -43,13 +43,12 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * How Sofia is shown: a live photo (head and shoulders, the default, or full body) or the 3D model.
- * Shared by the app and the live wallpaper. [photo] is the folder under assets/portrait/.
+ * Which live photo shows Sofia: head and shoulders (the default) or full body. Shared by the app and the live
+ * wallpaper. [photo] is the folder under assets/portrait/.
  */
-enum class SofiaAvatarMode(val id: String, @androidx.annotation.StringRes val label: Int, val photo: String?) {
+enum class SofiaAvatarMode(val id: String, @androidx.annotation.StringRes val label: Int, val photo: String) {
     PORTRAIT("photo", com.mia.ai.R.string.avatar_mode_portrait, "portrait"),
-    FULL("photo_full", com.mia.ai.R.string.avatar_mode_full, "full"),
-    MODEL_3D("3d", com.mia.ai.R.string.avatar_mode_3d, null);
+    FULL("photo_full", com.mia.ai.R.string.avatar_mode_full, "full");
 
     companion object {
         fun fromId(id: String?): SofiaAvatarMode = entries.firstOrNull { it.id == id } ?: PORTRAIT
@@ -79,10 +78,7 @@ object SofiaAvatarSettings {
     }
 }
 
-/**
- * Sofia as chosen in Settings → Appearance: the live photo or the 3D model. Use this instead of
- * [Sofia3DView] directly.
- */
+/** Sofia as chosen in Settings → Appearance: the live portrait or the full-body live photo. */
 @Composable
 fun SofiaAvatar(
     mood: Mood,
@@ -100,14 +96,7 @@ fun SofiaAvatar(
         val stop = SofiaAvatarSettings.observe(context) { mode = it }
         onDispose { stop() }
     }
-    val photo = mode.photo?.takeIf { LivePortrait.isBundled(context, it) }
-    when {
-        photo != null -> SofiaLivePortraitView(photo, speaking, lipSync, onTap, modifier, mood, listening, thinking)
-        else -> Sofia3DView(
-            mood = mood, speaking = speaking, lipSync = lipSync, modifier = modifier,
-            listening = listening, thinking = thinking, onTap = onTap, glowColor = glowColor,
-        )
-    }
+    SofiaLivePortraitView(mode.photo, speaking, lipSync, onTap, modifier, mood, listening, thinking)
 }
 
 /** One pre-rendered patch (tools/portrait/make_live_portrait.py): a crop with a soft alpha edge. */
@@ -324,7 +313,9 @@ fun SofiaLivePortraitView(
     val portrait by produceState<LivePortrait?>(null, context, photo) {
         value = withContext(Dispatchers.IO) { LivePortrait.load(context, photo) }
     }
-    DisposableEffect(portrait) { onDispose { portrait?.release() } }
+    // Capture the loaded value: reading the state inside onDispose would free the *new* photo (crash).
+    val loaded = portrait
+    DisposableEffect(loaded) { onDispose { loaded?.release() } }
     val animator = remember { PortraitAnimator() }
     var tick by remember { mutableLongStateOf(0L) }
     val currentSpeaking by rememberUpdatedState(speaking)

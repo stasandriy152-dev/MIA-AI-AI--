@@ -16,7 +16,6 @@ serialization = "1.7.3"
 coroutines = "1.9.0"
 junit = "4.13.2"
 # SceneView 2.3.0 = Filament 1.56, Kotlin 2.0.21, Compose UI 1.7.x (newer SceneView needs Kotlin 2.1+/Compose 1.8+)
-sceneview = "2.3.0"
 # Offline wake word "Софіє" (Vosk speech recognition, Apache 2.0)
 vosk = "0.3.75"
 jna = "5.18.1"
@@ -46,7 +45,6 @@ okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhtt
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serialization" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
-sceneview = { group = "io.github.sceneview", name = "sceneview", version.ref = "sceneview" }
 okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver", version.ref = "okhttp" }
 
 [plugins]
