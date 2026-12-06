@@ -283,6 +283,11 @@
     <string name="my_voice_record">Record my voice</string>
     <string name="my_voice_again">Record again</string>
     <string name="my_voice_forget">Turn off</string>
+    <string name="avatar_mode_title">How to show Sofia</string>
+    <string name="avatar_mode_portrait">Live photo</string>
+    <string name="avatar_mode_full">Full body</string>
+    <string name="avatar_mode_3d">3D model</string>
+    <string name="avatar_mode_hint">The live photo blinks and moves her lips when Sofia speaks. The wardrobe applies to 3D only. To switch the wallpaper between photo and 3D, set it again.</string>
     <string name="wardrobe_title">Sofia\'s wardrobe</string>
     <string name="wardrobe_hint">The dress colour changes in the app and on the live wallpaper.</string>
     <string name="outfit_wine">Wine</string>

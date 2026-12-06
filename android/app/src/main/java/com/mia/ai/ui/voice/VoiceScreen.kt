@@ -76,7 +76,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mia.ai.R
-import com.mia.ai.ui.avatar.Sofia3DView
+import com.mia.ai.ui.avatar.SofiaAvatar
 import com.mia.ai.ui.common.errorMessageRes
 import com.mia.ai.ui.common.miaViewModel
 import com.mia.ai.ui.theme.LocalMiaPalette
@@ -236,7 +236,7 @@ fun VoiceScreen(onBack: () -> Unit) {
             }
 
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Sofia3DView(
+                SofiaAvatar(
                     mood = mood,
                     speaking = speaking,
                     lipSync = vm.lipSync,

@@ -453,9 +453,27 @@ private fun AppearanceSection(vm: SettingsViewModel, s: AppSettings) {
             listOf("uk" to "Українська", "en" to "English", "ru" to "Русский"),
             s.language,
         ) { vm.setLanguage(it) }
+        AvatarModeRow()
         WardrobeRow()
         WallpaperRow()
     }
+}
+
+/** Live photo (portrait or full body) or the 3D model; applies in the app and on the live wallpaper. */
+@Composable
+private fun AvatarModeRow() {
+    val p = LocalMiaPalette.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var current by remember { mutableStateOf(com.mia.ai.ui.avatar.SofiaAvatarSettings.mode(context)) }
+    ChoiceRow(
+        stringResource(R.string.avatar_mode_title),
+        com.mia.ai.ui.avatar.SofiaAvatarMode.entries.map { it.id to stringResource(it.label) },
+        current.id,
+    ) { id ->
+        current = com.mia.ai.ui.avatar.SofiaAvatarMode.fromId(id)
+        com.mia.ai.ui.avatar.SofiaAvatarSettings.setMode(context, current)
+    }
+    Text(stringResource(R.string.avatar_mode_hint), color = p.textSecondary, style = MaterialTheme.typography.bodySmall)
 }
 
 /** Sofia's wardrobe: pick the colour of her dress (applies in the app and on the live wallpaper). */

@@ -39,6 +39,9 @@ import com.mia.ai.ui.avatar.Mat4
 import com.mia.ai.ui.avatar.SOFIA_MODEL_ASSET
 import com.mia.ai.ui.avatar.SOFIA_ROOM_ASSET
 import com.mia.ai.ui.avatar.SofiaLook
+import com.mia.ai.ui.avatar.LivePortrait
+import com.mia.ai.ui.avatar.PortraitAnimator
+import com.mia.ai.ui.avatar.SofiaAvatarSettings
 import com.mia.ai.ui.avatar.OutfitApplier
 import com.mia.ai.ui.avatar.SofiaClip
 import com.mia.ai.ui.avatar.SofiaOutfit
@@ -62,7 +65,125 @@ import kotlin.concurrent.thread
  */
 class SofiaWallpaperService : WallpaperService() {
 
-    override fun onCreateEngine(): WallpaperService.Engine = SofiaEngine()
+    /** The live photo when it is chosen in Settings (and bundled), otherwise the 3D scene. */
+    override fun onCreateEngine(): WallpaperService.Engine {
+        val photo = SofiaAvatarSettings.mode(this).photo?.takeIf { LivePortrait.isBundled(this, it) }
+        return if (photo != null) PortraitEngine(photo) else SofiaEngine()
+    }
+
+    private fun openVoiceMode() {
+        runCatching {
+            startActivity(
+                Intent(this, MainActivity::class.java)
+                    .putExtra(MainActivity.EXTRA_START_LIVE, true)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            )
+        }.onFailure { Log.w(TAG, "could not open voice mode: ${it.message}") }
+    }
+
+    /**
+     * Live-photo wallpaper: Sofia's photo breathes, sways a little and blinks; swiping home screen pages shifts it
+     * slightly. Double tap opens the voice mode. Drawn with a hardware canvas at most 30 times a second, and
+     * not at all while hidden.
+     */
+    private inner class PortraitEngine(private var photo: String) : WallpaperService.Engine(), Choreographer.FrameCallback {
+        private val main = Handler(Looper.getMainLooper())
+        private val animator = PortraitAnimator()
+        private var portrait: LivePortrait? = null
+        private var visible = false
+        private var destroyed = false
+        private var lastFrameNanos = 0L
+        private var lastTapAt = 0L
+        private var parallax = 0f
+        private var width = 1
+        private var height = 1
+        private var stopMode: (() -> Unit)? = null
+
+        override fun onCreate(surfaceHolder: SurfaceHolder) {
+            super.onCreate(surfaceHolder)
+            load()
+            // Another photo picked in Settings: switch to it (switching to 3D needs the wallpaper set again).
+            stopMode = SofiaAvatarSettings.observe(this@SofiaWallpaperService) { m ->
+                val next = m.photo ?: return@observe
+                if (next != photo && LivePortrait.isBundled(this@SofiaWallpaperService, next)) { photo = next; load() }
+            }
+        }
+
+        private fun load() {
+            val which = photo
+            thread(name = "sofia-wallpaper-photo") {
+                val p = LivePortrait.load(this@SofiaWallpaperService, which)
+                main.post {
+                    if (destroyed || which != photo) { p?.release(); return@post }
+                    portrait?.release()
+                    portrait = p
+                    drawFrame()
+                }
+            }
+        }
+
+        override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) {
+            super.onSurfaceChanged(holder, format, w, h)
+            width = w.coerceAtLeast(1); height = h.coerceAtLeast(1)
+            drawFrame()
+        }
+
+        override fun onVisibilityChanged(isVisible: Boolean) {
+            super.onVisibilityChanged(isVisible)
+            if (isVisible == visible) return
+            visible = isVisible
+            val choreographer = Choreographer.getInstance()
+            if (isVisible) { lastFrameNanos = 0L; choreographer.postFrameCallback(this) } else choreographer.removeFrameCallback(this)
+        }
+
+        override fun onSurfaceDestroyed(holder: SurfaceHolder) {
+            visible = false
+            Choreographer.getInstance().removeFrameCallback(this)
+            super.onSurfaceDestroyed(holder)
+        }
+
+        override fun onOffsetsChanged(xOffset: Float, yOffset: Float, xStep: Float, yStep: Float, xPixels: Int, yPixels: Int) {
+            parallax = (xOffset - 0.5f) * 2f
+        }
+
+        override fun onCommand(action: String?, x: Int, y: Int, z: Int, extras: Bundle?, resultRequested: Boolean): Bundle? {
+            if (action == WallpaperManager.COMMAND_TAP) {
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastTapAt < DOUBLE_TAP_MS) { lastTapAt = 0L; openVoiceMode() } else lastTapAt = now
+            }
+            return super.onCommand(action, x, y, z, extras, resultRequested)
+        }
+
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!visible || destroyed) return
+            Choreographer.getInstance().postFrameCallback(this)
+            if (lastFrameNanos != 0L && frameTimeNanos - lastFrameNanos < FRAME_NANOS - 2_000_000L) return
+            val dt = if (lastFrameNanos == 0L) 1f / 30f else ((frameTimeNanos - lastFrameNanos) / 1e9f).coerceIn(0f, 0.1f)
+            lastFrameNanos = frameTimeNanos
+            animator.update(dt, LipFrame.SILENT, speaking = false, parallax = parallax)
+            drawFrame()
+        }
+
+        private fun drawFrame() {
+            val p = portrait ?: return
+            val holder = surfaceHolder
+            val c = runCatching { holder.lockHardwareCanvas() }.getOrNull() ?: return
+            try {
+                c.drawColor(android.graphics.Color.BLACK)
+                p.draw(c, width, height, animator.frame)
+            } finally {
+                runCatching { holder.unlockCanvasAndPost(c) }
+            }
+        }
+
+        override fun onDestroy() {
+            destroyed = true
+            Choreographer.getInstance().removeFrameCallback(this)
+            stopMode?.invoke(); stopMode = null
+            portrait?.release(); portrait = null
+            super.onDestroy()
+        }
+    }
 
     private inner class SofiaEngine : WallpaperService.Engine(), Choreographer.FrameCallback {
         private val main = Handler(Looper.getMainLooper())
