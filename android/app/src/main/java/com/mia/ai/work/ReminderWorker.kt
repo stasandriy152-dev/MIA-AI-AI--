@@ -14,7 +14,8 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val reminder = container.reminders.get(id) ?: return Result.success()
         if (reminder.done) return Result.success()
         val s = container.settings.current()
-        container.reminders.markDone(id)
+        // Repeating reminders (birthdays, daily pills...) move on to their next time instead of finishing.
+        if (!container.reminders.advance(id)) container.reminders.markDone(id)
         if (!s.remindersEnabled) return Result.success()
 
         val notificationId = (1000 + id % 100000).toInt()

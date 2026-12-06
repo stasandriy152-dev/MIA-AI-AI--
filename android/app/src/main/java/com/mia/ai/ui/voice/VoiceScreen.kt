@@ -37,6 +37,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.filled.CallEnd
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.VideocamOff
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Stop
@@ -101,6 +103,13 @@ fun VoiceScreen(onBack: () -> Unit) {
     val mode by vm.mode.collectAsStateWithLifecycle()
     val live by vm.liveState.collectAsStateWithLifecycle()
     val isLive = mode == VoiceMode.LIVE
+    val cameraFront by vm.live.camera.collectAsStateWithLifecycle()
+    val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) { vm.live.setCamera(null); Toast.makeText(context, R.string.camera_permission_denied, Toast.LENGTH_LONG).show() }
+    }
+    fun hasCamera() = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+    // Sofia turned the camera on by voice: ask for the permission once if needed.
+    LaunchedEffect(cameraFront) { if (cameraFront != null && !hasCamera()) cameraPermission.launch(Manifest.permission.CAMERA) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -247,6 +256,15 @@ fun VoiceScreen(onBack: () -> Unit) {
                     onTap = { if (speaking) vm.interrupt() },
                     modifier = Modifier.fillMaxSize(),
                 )
+                val front = cameraFront
+                if (isLive && live.inCall && front != null && hasCamera()) {
+                    SofiaCameraPreview(
+                        front = front,
+                        onFrame = vm.live::sendFrame,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(width = 120.dp, height = 160.dp)
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)),
+                    )
+                }
             }
 
             Text(
@@ -286,7 +304,21 @@ fun VoiceScreen(onBack: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Spacer(Modifier.size(56.dp))
+                if (isLive && live.inCall) {
+                    // "Look": Sofia sees through the back camera (tap again to turn it off).
+                    IconButton(
+                        onClick = {
+                            if (cameraFront != null) vm.live.setCamera(null)
+                            else { vm.live.setCamera(false); if (!hasCamera()) cameraPermission.launch(Manifest.permission.CAMERA) }
+                        },
+                        modifier = Modifier.size(56.dp).clip(CircleShape).background(p.accent.copy(alpha = 0.25f)),
+                    ) {
+                        Icon(
+                            if (cameraFront != null) Icons.Filled.VideocamOff else Icons.Filled.Videocam,
+                            stringResource(if (cameraFront != null) R.string.camera_off else R.string.camera_on), tint = Color.White,
+                        )
+                    }
+                } else Spacer(Modifier.size(56.dp))
                 Box(Modifier.size(110.dp), contentAlignment = Alignment.Center) {
                     val ringOn = if (isLive) liveListening && !live.muted else ui.phase == VoicePhase.LISTENING
                     if (ringOn) {

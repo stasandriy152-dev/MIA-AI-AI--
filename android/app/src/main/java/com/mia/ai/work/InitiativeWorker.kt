@@ -59,7 +59,9 @@ class InitiativeWorker(context: Context, params: WorkerParameters) : CoroutineWo
         }
         if (kind == InitiativeKind.CHECK_IN && inForeground) return Result.success()
 
-        val text = container.brain.generateInitiative(kind)
+        // Good morning comes with a short briefing: weather, alarm, today's reminders and dates.
+        val facts = if (kind == InitiativeKind.MORNING) runCatching { container.skills.briefingFacts() }.getOrNull() else null
+        val text = container.brain.generateInitiative(kind, extraFacts = facts)
             ?: return if (runAttemptCount < 2) Result.retry() else Result.success()
 
         if (!inForeground) NotificationHelper.showMiaMessage(applicationContext, kind.ordinal + 100, text)

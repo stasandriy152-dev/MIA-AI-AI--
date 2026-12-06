@@ -19,6 +19,9 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Android 13+: requested only when the user enables reminders / initiatives. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- "Соню, що ти бачиш?": asked only when the user turns the camera on in a voice call. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <!-- The 3D avatar (Filament) needs OpenGL ES 3.0, available on all Android 10+ phones. -->
     <uses-feature android:glEsVersion="0x00030000" android:required="true" />
@@ -35,6 +38,10 @@
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <!-- "Увімкни Океан Ельзи": music apps that play from a search. -->
+        <intent>
+            <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
         </intent>
     </queries>
 
@@ -139,6 +146,17 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/sofia_accessibility" />
+        </service>
+
+        <!-- Optional: read out and answer chat messages (the user grants notification access). -->
+        <service
+            android:name=".skills.SofiaNotificationListener"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
         </service>
 
         <!-- Sofia as a 3D live wallpaper on the home screen. -->

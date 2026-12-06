@@ -302,4 +302,14 @@
     <string name="phone_control_stopped">On, but Android stopped it, so Sofia can\'t close apps. Tap the button, switch \"Sofia AI\" off and on again.</string>
     <string name="phone_control_off_notice">To let me close and open apps, turn on phone control. Tap here and switch on \"Sofia AI\".</string>
     <string name="phone_control_stopped_notice">Android stopped my phone control, so I can\'t close the app. Tap here, switch \"Sofia AI\" off and on again.</string>
+    <string name="camera_on">Show Sofia the camera</string>
+    <string name="camera_off">Turn off the camera</string>
+    <string name="camera_permission_denied">Without camera access Sofia can\'t see</string>
+    <string name="messages_access">Messages</string>
+    <string name="messages_access_on">Notification access is on</string>
+    <string name="messages_access_off">Notification access is off</string>
+    <string name="messages_access_button">Allow notification access</string>
+    <string name="messages_access_hint">Say \"Sofia, what did I get?\" and she reads messages from Telegram, Viber, SMS and helps you reply (she asks before sending). Find \"Sofia AI\" in the list and turn it on.</string>
+    <string name="announce_messages">Read new messages aloud</string>
+    <string name="announce_messages_hint">When a message comes, Sofia says who wrote and what (not in silent mode or while asleep).</string>
 </resources>

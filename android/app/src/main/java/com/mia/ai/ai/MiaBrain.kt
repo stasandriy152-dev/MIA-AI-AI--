@@ -174,7 +174,7 @@ class MiaBrain(
      * Asks the real model to write a spontaneous message (greeting, check-in, reminder).
      * Returns null if the model could not be reached — callers must not fake a message then.
      */
-    suspend fun generateInitiative(kind: InitiativeKind, reminderText: String? = null): String? {
+    suspend fun generateInitiative(kind: InitiativeKind, reminderText: String? = null, extraFacts: String? = null): String? {
         val s = settings.current()
         if (!s.isConfigured) return null
         val conversationId = chat.activeConversationId()
@@ -184,6 +184,8 @@ class MiaBrain(
             InitiativeKind.CHECK_IN -> "The user hasn't written for a while. Write a short spontaneous message to check in: ask how their day is going or what they're up to, possibly referring to something you remember. Don't be clingy."
             InitiativeKind.REMINDER -> "Remind the user about this (it was scheduled earlier): \"$reminderText\". Write it as Sofia, short, caring and clear, so the reminder itself is unmistakable."
         }
+        val fullTask = if (extraFacts.isNullOrBlank()) task
+            else "$task Include a short, friendly briefing from these facts (weather and what to wear, alarm, reminders, important dates): $extraFacts"
         val history = chat.lastMessages(conversationId, 10)
         val messages = buildList {
             add(ChatMessageDto("system", prompts.systemPrompt(s, conversationId)))
@@ -191,7 +193,7 @@ class MiaBrain(
             add(
                 ChatMessageDto(
                     "system",
-                    "[App event, not a message from the user] $task Keep it to 1–3 sentences. Current time: ${prompts.nowString()}. Remember the mood tag."
+                    "[App event, not a message from the user] $fullTask Keep it to 1–3 sentences${if (extraFacts.isNullOrBlank()) "" else " (up to 5 with the briefing)"}. Current time: ${prompts.nowString()}. Remember the mood tag."
                 )
             )
         }
