@@ -19,6 +19,7 @@ import com.mia.ai.R
 import com.mia.ai.phone.AppMatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -59,11 +60,20 @@ class WakeWordService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_WAKE) setAsleep(this, false)
-        if (intent?.action == ACTION_STOP) {
+        if (intent?.action == ACTION_STOP && !startPending) {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (!startInForeground()) {
+        val shown = startInForeground()
+        startPending = false
+        if (shown && (stopRequested || intent?.action == ACTION_STOP)) {
+            // Turned off right after it was turned on: stop now that Android saw the notification.
+            stopRequested = false
+            runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (!shown) {
             // Android refuses a microphone service started from the background (e.g. after the phone closed
             // Sofia to save memory). Ask the user for one tap instead of silently going deaf.
             postResumeNotice()
@@ -461,8 +471,27 @@ class WakeWordService : Service() {
             }
         }
 
-        fun start(context: Context): Boolean =
-            runCatching { ContextCompat.startForegroundService(context, Intent(context, WakeWordService::class.java)) }.isSuccess
+        @Volatile private var startPending = false
+        @Volatile private var stopRequested = false
+
+        fun start(context: Context): Boolean {
+            // Android needs RECORD_AUDIO for a microphone service; without it starting would close the app.
+            if (ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED) return false
+            stopRequested = false
+            val ok = runCatching { ContextCompat.startForegroundService(context, Intent(context, WakeWordService::class.java)) }.isSuccess
+            if (ok && !running) startPending = true
+            return ok
+        }
+
+        /**
+         * Android 14+ refuses a microphone service started while no Sofia screen is visible (it throws), and
+         * an app whose service was refused that way can be closed by Android. Then we only ask for a tap.
+         */
+        private fun canStartFromHere(): Boolean =
+            Build.VERSION.SDK_INT < 34 || runCatching {
+                androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+            }.getOrDefault(false)
         /** "Phone control is off (or stopped by Android): tap to turn it on." Opens Accessibility settings. */
         fun notifyPhoneControlOff(context: Context) {
             val stopped = com.mia.ai.phone.SofiaAccessibilityService.enabledInSettings(context)
@@ -517,7 +546,9 @@ class WakeWordService : Service() {
                     WakeModel.isReady(context) &&
                     ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) ==
                     android.content.pm.PackageManager.PERMISSION_GRANTED
-                if (ok && !running && !start(context)) postResumeNotice(context)
+                if (!ok || running) return@launch
+                val started = withContext(Dispatchers.Main) { canStartFromHere() && start(context) }
+                if (!started) postResumeNotice(context)
             }
         }
 
@@ -534,6 +565,8 @@ class WakeWordService : Service() {
         }
 
         fun stop(context: Context) {
+            // Stopping before the service showed its notification crashes the app: let it stop itself then.
+            if (startPending) { stopRequested = true; return }
             runCatching { context.stopService(Intent(context, WakeWordService::class.java)) }
         }
     }

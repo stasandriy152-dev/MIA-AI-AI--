@@ -26,7 +26,7 @@ class LiveCallService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_END) {
             (application as MiaApp).container.live.stop()
-            stopSelf()
+            stopSafely()
             return START_NOT_STICKY
         }
         val nm = getSystemService(NotificationManager::class.java)
@@ -51,14 +51,26 @@ class LiveCallService : Service() {
             .addAction(0, getString(R.string.live_end_call), end)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .build()
-        runCatching {
+        val ok = runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
-        }.onFailure { stopSelf() }
+        }.isSuccess
+        startPending = false
+        // The call already ended (e.g. no internet) before Android got here: stop only now that the
+        // notification is up. Stopping earlier makes Android close the whole app.
+        if (!ok || stopRequested || !(application as MiaApp).container.live.state.value.inCall) {
+            stopRequested = false
+            stopSafely()
+        }
         return START_NOT_STICKY
+    }
+
+    private fun stopSafely() {
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+        stopSelf()
     }
 
     companion object {
@@ -66,11 +78,21 @@ class LiveCallService : Service() {
         private const val NOTIFICATION_ID = 4711
         private const val ACTION_END = "com.mia.ai.END_LIVE_CALL"
 
+        /** A start was asked but Android has not run onStartCommand yet. */
+        @Volatile private var startPending = false
+        @Volatile private var stopRequested = false
+
         fun start(context: Context) {
-            runCatching { ContextCompat.startForegroundService(context, Intent(context, LiveCallService::class.java)) }
+            // Android needs RECORD_AUDIO for a microphone service; without it starting would close the app.
+            if (ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED) return
+            stopRequested = false
+            startPending = runCatching { ContextCompat.startForegroundService(context, Intent(context, LiveCallService::class.java)) }.isSuccess
         }
 
         fun stop(context: Context) {
+            // Stopping before the service showed its notification crashes the app: let it stop itself then.
+            if (startPending) { stopRequested = true; return }
             runCatching { context.stopService(Intent(context, LiveCallService::class.java)) }
         }
     }

@@ -19,7 +19,10 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         if (!s.remindersEnabled) return Result.success()
 
         val notificationId = (1000 + id % 100000).toInt()
-        val miaText = if (s.isConfigured) container.brain.generateInitiative(InitiativeKind.REMINDER, reminder.text) else null
+        // The free server may need a minute to wake up: a reminder must not come late because of that.
+        val miaText = if (s.isConfigured) kotlinx.coroutines.withTimeoutOrNull(20_000) {
+            runCatching { container.brain.generateInitiative(InitiativeKind.REMINDER, reminder.text) }.getOrNull()
+        } else null
         if (miaText != null) NotificationHelper.showMiaReminder(applicationContext, notificationId, miaText)
         else NotificationHelper.showPlainReminder(applicationContext, notificationId, reminder.text)
         return Result.success()

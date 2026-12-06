@@ -36,7 +36,9 @@ fun SofiaCameraPreview(front: Boolean, onFrame: (ByteArray) -> Unit, modifier: M
         val future = ProcessCameraProvider.getInstance(context)
         var provider: ProcessCameraProvider? = null
         var last = 0L
+        var disposed = false
         future.addListener({
+            if (disposed) return@addListener // closed before the camera was ready: don't turn it on
             val p = runCatching { future.get() }.getOrNull() ?: return@addListener
             provider = p
             val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
@@ -65,6 +67,7 @@ fun SofiaCameraPreview(front: Boolean, onFrame: (ByteArray) -> Unit, modifier: M
             }.onFailure { Log.w("SofiaCamera", "camera failed: ${it.message}") }
         }, ContextCompat.getMainExecutor(context))
         onDispose {
+            disposed = true
             runCatching { provider?.unbindAll() }
         }
     }

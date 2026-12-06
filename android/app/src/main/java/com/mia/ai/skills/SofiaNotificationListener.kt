@@ -33,7 +33,7 @@ data class SeenNotification(
 class SofiaNotificationListener : NotificationListenerService() {
     override fun onListenerConnected() {
         instance = this
-        runCatching { activeNotifications?.forEach { remember(it, announce = false) } }
+        runCatching { activeNotifications?.forEach { n -> runCatching { remember(n, announce = false) } } }
     }
 
     override fun onListenerDisconnected() {
@@ -45,7 +45,10 @@ class SofiaNotificationListener : NotificationListenerService() {
         super.onDestroy()
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification) = remember(sbn, announce = true)
+    // Some apps post notifications Android can't fully read: never let one of them close Sofia.
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        runCatching { remember(sbn, announce = true) }.onFailure { Log.w(TAG, "skipped a notification: ${it.message}") }
+    }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         synchronized(recent) { recent.removeAll { it.key == sbn.key } }

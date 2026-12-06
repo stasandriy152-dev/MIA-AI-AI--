@@ -172,10 +172,11 @@ class LivePortrait private constructor(
         else -> 0
     }
 
-    fun release() {
-        base.recycle()
-        (mouth + blink + wink + smile).forEach { it.bitmap.recycle() }
-    }
+    /**
+     * Nothing to free by hand: the pictures go with the garbage collector. Recycling them here crashed the app
+     * when a frame was still being drawn with the old photo (screen change, wallpaper switching photos).
+     */
+    fun release() {}
 
     companion object {
         fun isBundled(context: Context, photo: String): Boolean =
