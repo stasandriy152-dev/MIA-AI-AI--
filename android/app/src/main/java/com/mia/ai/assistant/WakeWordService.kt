@@ -328,15 +328,17 @@ class WakeWordService : Service() {
         if (now - lastTrigger < 4000) return
         // Her name was (probably) said: wake the server now, while the voice is still being checked.
         if (!isAsleep(this)) warmUpServer()
-        val cmd = quickCommand(json)
-        // "Соню, закрий / назад" only puts the phone on the home screen or one step back: harmless, so it
-        // skips the voice check (the voice is hard to recognise over a video's sound, which is exactly
-        // when the user wants to leave the app).
-        val harmless = (cmd == QuickCommand.HOME || cmd == QuickCommand.BACK) && !isAsleep(this)
+        // A phone action ("Соню, закрий", "Соню, бери") counts only when the command comes right after her name
+        // in the whole, finished phrase: the offline model squeezes any speech or noise into its few words, and
+        // a stray "екран"/"стіл" in the middle of a sentence used to throw the user to the home screen.
+        val raw = quickCommand(json)
+        val action = raw == QuickCommand.HOME || raw == QuickCommand.BACK || raw == QuickCommand.ACCEPT || raw == QuickCommand.DELIVERED
+        if (action && !final) return
+        val cmd = if (action && !commandRightAfterName(json)) null else raw
         // While a video or music plays (e.g. in the app Sofia just opened) its sound spoils the voice
         // vector and the owner gets ignored: then the name alone is enough.
         val mediaPlaying = runCatching { getSystemService(android.media.AudioManager::class.java).isMusicActive }.getOrDefault(false)
-        if (!harmless && !mediaPlaying) print?.let { p ->
+        if (!mediaPlaying) print?.let { p ->
             // The voice is known only at the end of a phrase: wait for it, then check it is the owner.
             if (!final) return
             // Too short to tell the voice (no vector): let it through rather than ignore the owner.
@@ -360,6 +362,12 @@ class WakeWordService : Service() {
             setAsleep(this, true)
             beep(android.media.ToneGenerator.TONE_PROP_NACK)
             lastTrigger = now
+            return
+        }
+        if (cmd == QuickCommand.ACCEPT || cmd == QuickCommand.DELIVERED) {
+            cancelPending()
+            lastTrigger = now
+            runCourier(cmd)
             return
         }
         if ((cmd == QuickCommand.HOME || cmd == QuickCommand.BACK) && runQuick(cmd)) {
@@ -420,6 +428,26 @@ class WakeWordService : Service() {
         return true
     }
 
+    /**
+     * "Соню, бери" / "Соню, доставлено": presses the button in the courier app (Glovo, Bolt) right away, offline.
+     * Only when the courier app is on the screen; a high tone = done, a low tone + a short phrase = not found.
+     */
+    private fun runCourier(cmd: QuickCommand) {
+        val action = if (cmd == QuickCommand.ACCEPT) com.mia.ai.courier.CourierControl.Action.ACCEPT
+        else com.mia.ai.courier.CourierControl.Action.DELIVERED
+        scope.launch {
+            val r = com.mia.ai.courier.CourierControl.perform(this@WakeWordService, action, openIfHidden = false)
+            Log.i(TAG, "courier quick command $cmd: $r")
+            if (r.startsWith("Pressed")) beep(android.media.ToneGenerator.TONE_PROP_ACK)
+            else {
+                beep(android.media.ToneGenerator.TONE_SUP_ERROR)
+                val say = if (com.mia.ai.phone.SofiaAccessibilityService.instance == null) "Увімкни керування телефоном у налаштуваннях Софії."
+                else "Не бачу кнопки «${action.uk}»."
+                runCatching { (application as MiaApp).container.tts.speak(say) }
+            }
+        }
+    }
+
     private fun beep(tone: Int) = runCatching {
         val g = android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 60)
         g.startTone(tone, 200)
@@ -446,7 +474,7 @@ class WakeWordService : Service() {
     }
 
     /** What a quick command said after the name does. */
-    enum class QuickCommand { HOME, BACK, SLEEP, WAKE }
+    enum class QuickCommand { HOME, BACK, SLEEP, WAKE, ACCEPT, DELIVERED }
 
     companion object {
         private const val TAG = "WakeWord"
@@ -478,6 +506,9 @@ class WakeWordService : Service() {
             "закрой", "выйди", "выйти", "домой", "главный",
         )
         private val BACK_WORDS = listOf("назад")
+        /** Courier: "Соню, бери" → accept the order, "Соню, доставлено" → delivered (in Glovo / Bolt). */
+        private val ACCEPT_WORDS = listOf("бери", "беру", "візьми", "прийми", "приймай", "бери", "бери-бери", "возьми", "прими", "принимай")
+        private val DELIVERED_WORDS = listOf("доставлено", "доставив", "доставила", "доставил", "віддав", "віддала")
         /** "Соню, спи / не слухай / помовч" → sleep mode; "Соню, прокинься / слухай" → back. */
         private val SLEEP_WORDS = listOf("спи", "засинай", "поспи", "відпочинь", "помовч", "замовкни", "мовчи", "відпочивай")
         private val WAKE_WORDS = listOf("прокинься", "прокидайся", "прокинся", "прокидайсь", "вставай", "слухай", "повернись")
@@ -511,6 +542,19 @@ class WakeWordService : Service() {
             }
         }
 
+        /**
+         * The phrase is just "<name> <command>" ("Соню, закрий", "Соню, на головний екран", "Соня, зайди на робочий
+         * стіл"): a command word among the first three words after her name, and nothing long around it.
+         */
+        fun commandRightAfterName(voskJson: String): Boolean {
+            val text = Regex("\"(?:text|partial)\"\\s*:\\s*\"([^\"]*)\"").find(voskJson)?.groupValues?.get(1) ?: return false
+            val words = text.lowercase().split(Regex("[^\\p{L}-]+")).filter { it.isNotEmpty() && it != "[unk]" && it != "unk" }
+            val name = words.indexOfFirst { isWakeWord("{\"text\" : \"$it\"}") }
+            if (name < 0 || words.size > name + 5) return false
+            val cmds = HOME_WORDS + BACK_WORDS + ACCEPT_WORDS + DELIVERED_WORDS
+            return words.drop(name + 1).take(3).any { it in cmds }
+        }
+
         /** "соню закрий" → HOME, "софіє назад" → BACK, anything else → null (a voice call). */
         fun quickCommand(voskJson: String): QuickCommand? {
             val words = voskJson.substringAfter(':', "").lowercase().split(Regex("[^\\p{L}]+"))
@@ -518,6 +562,8 @@ class WakeWordService : Service() {
             return when {
                 notListen || words.any { it in SLEEP_WORDS } -> QuickCommand.SLEEP
                 words.any { it in WAKE_WORDS } -> QuickCommand.WAKE
+                words.any { it in ACCEPT_WORDS } -> QuickCommand.ACCEPT
+                words.any { it in DELIVERED_WORDS } -> QuickCommand.DELIVERED
                 words.any { it in HOME_WORDS } -> QuickCommand.HOME
                 words.any { it in BACK_WORDS } -> QuickCommand.BACK
                 else -> null
@@ -529,7 +575,7 @@ class WakeWordService : Service() {
             if (vocabulary == null) return null
             val known = WAKE_FORMS.filter { it in vocabulary }.distinct()
             if (known.isEmpty()) return null
-            val commands = (HOME_WORDS + BACK_WORDS + SLEEP_WORDS + WAKE_WORDS + "не").filter { it in vocabulary }
+            val commands = (HOME_WORDS + BACK_WORDS + SLEEP_WORDS + WAKE_WORDS + ACCEPT_WORDS + DELIVERED_WORDS + "не").distinct().filter { it in vocabulary }
             return (known + commands + "[unk]").joinToString(",", "[", "]") { "\"$it\"" }
         }
 

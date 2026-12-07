@@ -190,7 +190,7 @@ class PhoneActions(private val context: Context) {
         private val CONTACT = ToolParam("contact", "string", "Contact name as the user said it (e.g. \"мама\", \"Олег\") or a phone number")
 
         /** Phone actions offered to the voice model (both Gemini Live and OpenAI Realtime), plus Sofia's skills. */
-        val TOOLS: List<ToolSpec> get() = PHONE_TOOLS + com.mia.ai.skills.SofiaSkills.TOOLS
+        val TOOLS: List<ToolSpec> get() = PHONE_TOOLS + com.mia.ai.skills.SofiaSkills.TOOLS + com.mia.ai.courier.CourierTools.TOOLS
 
         private val PHONE_TOOLS = listOf(
             ToolSpec(TOOL_OPEN_APP, "Open (launch) an app on the user's phone by its name. Pass the app name as it is likely shown on the phone, e.g. \"YouTube\", \"Telegram\", \"Камера\".", listOf(NAME)),

@@ -435,16 +435,25 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
                     var result = when {
                         e.name == com.mia.ai.skills.SofiaSkills.TOOL_CAMERA -> cameraTool(e.args)
                         c.skills.handles(e.name) -> c.skills.execute(e.name, e.args)
+                        com.mia.ai.courier.CourierTools.handles(e.name) -> com.mia.ai.courier.CourierTools.execute(c.appContext, e.name, e.args)
                         else -> c.phone.execute(e.name, e.args)
                     }
+                    // Courier at the wheel: after pressing a button she confirms in a word and hangs up.
+                    val pressed = com.mia.ai.courier.CourierTools.endsCall(e.name, result)
                     // Another app (TikTok, YouTube, a phone call...) is now on screen and may play sound. Sofia
                     // stops listening right away, so she doesn't take that sound for the user talking to her,
                     // confirms in a few words and hangs up. "Софіє" (wake word) calls her back.
-                    val handOff = e.name !in STAY_TOOLS && e.name !in com.mia.ai.skills.SofiaSkills.STAY && c.phone.lastLaunchAt >= before
-                    if (handOff) {
+                    val launched = e.name !in STAY_TOOLS && e.name !in com.mia.ai.skills.SofiaSkills.STAY &&
+                        e.name !in com.mia.ai.courier.CourierTools.STAY && c.phone.lastLaunchAt >= before
+                    val handOff = launched || pressed
+                    if (launched) {
                         handingOff = true
                         audio?.micEnabled = false
                         result += " The app is now on the screen, so the voice call ends: confirm in 2–4 words only (e.g. \"Відкрила, приємного перегляду!\"), no questions."
+                    } else if (pressed) {
+                        handingOff = true
+                        audio?.micEnabled = false
+                        result += " Done; the voice call ends now: confirm in 1–3 words only (e.g. \"Прийняла!\", \"Готово\"), no questions."
                     }
                     if (p != null && ws != null && ws == socket) p.toolResult(e.id, e.name, result).forEach { ws.send(it) }
                     if (handOff) endAfterSpeech()

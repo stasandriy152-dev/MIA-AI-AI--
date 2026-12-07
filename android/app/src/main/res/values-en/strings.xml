@@ -247,9 +247,9 @@
     <string name="phone_control_on">On: Sofia can open and close apps</string>
     <string name="phone_control_off">Off: Sofia can open apps only while her screen is open</string>
     <string name="phone_control_button">Turn on in Accessibility</string>
-    <string name="phone_control_hint">Say \"open YouTube\", \"close this\", \"go home\". Find \"Sofia AI\" in the list and turn it on. If the switch is grey: phone Settings → Apps → Sofia AI → ⋮ → \"Allow restricted settings\". Sofia doesn\'t read your screen.</string>
+    <string name="phone_control_hint">Say \"open YouTube\", \"close this\", \"go home\". Find \"Sofia AI\" in the list and turn it on. If the switch is grey: phone Settings → Apps → Sofia AI → ⋮ → \"Allow restricted settings\". Sofia looks at the screen only to find the buttons you ask her to press (courier apps) and doesn\'t store it.</string>
     <string name="phone_control_service_label">Sofia AI — voice control</string>
-    <string name="phone_control_service_desc">Lets Sofia open apps, go to the home screen, press Back and show recent apps when you ask by voice. Sofia does not read the screen or collect data.</string>
+    <string name="phone_control_service_desc">Lets Sofia open apps, go to the home screen, press Back and show recent apps when you ask by voice. In courier apps (Glovo, Bolt) Sofia sees the text and buttons on the screen: she reads a new order aloud and presses a button (accept, delivered, route, call) only when you tell her to. Screen text is not stored anywhere.</string>
     <string name="wallpaper_label">Sofia</string>
     <string name="wallpaper_description">Sofia from her photos on your home screen: breathes, blinks, changes poses. Tap her face and she smiles and winks, tap elsewhere and she changes pose, double-tap and she says hello.</string>
     <string name="wallpaper_title">Sofia on the home screen</string>
@@ -342,4 +342,16 @@
     <string name="wp_change_5m">5 min</string>
     <string name="wp_poses">Poses and outfits</string>
     <string name="wp_poses_hint">Tap a photo to turn it on or off. The room is part of the photos, so the background can\'t be changed separately.</string>
+    <string name="courier_section">Courier: Glovo and Bolt</string>
+    <string name="courier_announce">Read new orders aloud</string>
+    <string name="courier_announce_hint">When an order comes in Glovo or Bolt (on screen, in a notification or an SMS), Sofia says the amount, from where and where to, even while another app is open. Needs Phone control.</string>
+    <string name="courier_hint">Say: \"Sonya, take it\" (accept), \"Sonya, delivered\", \"Sonya, picked up\", \"Sonya, I\'m here\", \"Sonya, route\", \"Sonya, call the customer\", \"Sonya, what\'s in the order?\", \"Sonya, how much did I earn?\". An order is accepted only on your command. If Sofia can\'t find a button, say \"Sonya, remember the accept button\" and tap that button once.</string>
+    <string name="courier_learned">Taught buttons: %1$d</string>
+    <string name="courier_forget">Forget taught buttons</string>
+    <string name="crash_title">Why Sofia closed</string>
+    <string name="crash_copy">Copy</string>
+    <string name="crash_clear">Clear</string>
+    <string name="wp_crash_title">Last app crash</string>
+    <string name="wp_crash_share">Share</string>
+    <string name="wp_crash_clear">Clear</string>
 </resources>
