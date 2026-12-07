@@ -49,6 +49,7 @@ class WakeWordService : Service() {
     private var recognizer: Recognizer? = null
     @Volatile private var loading = false
     private var keepWarm: Job? = null
+    private var guard: Job? = null
     /** Started while no Sofia screen was visible: Android may hand us a muted microphone, so we check it. */
     private var startedInBackground = false
     /** The current call was started by the wake word (not by a button on the screen). */
@@ -89,6 +90,7 @@ class WakeWordService : Service() {
         }
         if (watcher == null) watcher = scope.launch { watchCalls() }
         if (keepWarm == null) keepWarm = scope.launch { keepServerAwake() }
+        if (guard == null) guard = scope.launch { watchdog() }
         return START_STICKY
     }
 
@@ -204,7 +206,7 @@ class WakeWordService : Service() {
     @Synchronized
     private fun listen() {
         val m = model ?: return
-        if (speech != null) return
+        speech?.let { if (it.alive || it.capturing) return else pauseListening() }
         if ((application as MiaApp).container.live.state.value.inCall) return
         try {
             // Listening only for Sofia's name (plus "[unk]" for everything else) is far more reliable than
@@ -216,12 +218,37 @@ class WakeWordService : Service() {
                 rec,
                 onPartial = { h -> main.post { check(h, final = false) } },
                 onResult = { h -> main.post { check(h, final = true) } },
-                onError = { e -> Log.w(TAG, "microphone: $e") },
+                onError = { e -> Log.w(TAG, "microphone: $e"); main.postDelayed({ restartListening() }, 1500) },
             ).also { it.start() }
         } catch (e: Throwable) {
             Log.w(TAG, "can't listen: ${e.message}")
         }
     }
+
+    /** The microphone loop died (e.g. right after a call): start a fresh one, unless a call is on. */
+    private fun restartListening() {
+        if (!running || model == null) return
+        if ((application as MiaApp).container.live.state.value.inCall) return
+        val mic = speech
+        if (mic != null && mic.alive) return
+        Log.i(TAG, "restarting the microphone")
+        pauseListening()
+        listen()
+    }
+
+    /**
+     * Safety net: every 15 s check that Sofia is really listening when no call is on. Without it one lost
+     * microphone (after opening an app, a call, another app recording) left her deaf until the app was opened.
+     */
+    private suspend fun watchdog() {
+        while (true) {
+            kotlinx.coroutines.delay(15_000)
+            withMain { restartListening() }
+        }
+    }
+
+    private suspend fun withMain(block: () -> Unit) =
+        kotlinx.coroutines.withContext(Dispatchers.Main) { block() }
 
     @Synchronized
     private fun pauseListening() {
@@ -306,7 +333,10 @@ class WakeWordService : Service() {
         // skips the voice check (the voice is hard to recognise over a video's sound, which is exactly
         // when the user wants to leave the app).
         val harmless = (cmd == QuickCommand.HOME || cmd == QuickCommand.BACK) && !isAsleep(this)
-        if (!harmless) print?.let { p ->
+        // While a video or music plays (e.g. in the app Sofia just opened) its sound spoils the voice
+        // vector and the owner gets ignored: then the name alone is enough.
+        val mediaPlaying = runCatching { getSystemService(android.media.AudioManager::class.java).isMusicActive }.getOrDefault(false)
+        if (!harmless && !mediaPlaying) print?.let { p ->
             // The voice is known only at the end of a phrase: wait for it, then check it is the owner.
             if (!final) return
             // Too short to tell the voice (no vector): let it through rather than ignore the owner.
