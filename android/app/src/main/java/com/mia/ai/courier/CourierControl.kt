@@ -312,7 +312,8 @@ object CourierControl {
         val s = SofiaAccessibilityService.instance ?: return NO_SERVICE
         var screen = readWindow(s, courierOnly = true)
         // Not on the screen, but an order notification came: accept / open it from there.
-        if (screen == null || find(c, screen, action) == null) {
+        // Only for an offer (accept / decline): other buttons belong to the order already open in the app.
+        if ((action == Action.ACCEPT || action == Action.DECLINE) && (screen == null || find(c, screen, action) == null)) {
             fromNotification(s, action)?.let { return it }
             screen = readWindow(s, courierOnly = true)
         }
