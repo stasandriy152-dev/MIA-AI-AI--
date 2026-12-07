@@ -306,6 +306,14 @@
     <string name="phone_control_stopped">On, but Android stopped it, so Sofia can\'t close apps. Tap the button, switch \"Sofia AI\" off and on again.</string>
     <string name="phone_control_off_notice">To let me close and open apps, turn on phone control. Tap here and switch on \"Sofia AI\".</string>
     <string name="phone_control_stopped_notice">Android stopped my phone control, so I can\'t close the app. Tap here, switch \"Sofia AI\" off and on again.</string>
+    <string name="hearing_check">Hearing check</string>
+    <string name="hearing_check_hint">Say e.g. «Сонь, вийди» or «Соню». You\'ll see right here what I heard and whether I answered.</string>
+    <string name="hearing_nothing">Nothing heard yet. If you are talking and this stays empty, switch the wake word off and on.</string>
+    <string name="hearing_ok">✓ Heard my name and answered</string>
+    <string name="hearing_other_voice">✗ Heard my name, but the voice isn\'t like yours. Record your voice again.</string>
+    <string name="hearing_asleep">Sleeping: say «Соню, прокинься»</string>
+    <string name="hearing_no_name">Didn\'t hear my name here ([unk] means an unknown word)</string>
+    <string name="hearing_voice" formatted="true">Voice match %1$d%% (needs %2$d%%).</string>
     <string name="camera_on">Show Sofia the camera</string>
     <string name="camera_off">Turn off the camera</string>
     <string name="camera_permission_denied">Without camera access Sofia can\'t see</string>

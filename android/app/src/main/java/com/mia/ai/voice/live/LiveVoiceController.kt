@@ -133,8 +133,16 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
     @Volatile private var handingOff = false
     private var lastActivityAt = 0L
 
-    fun start(autoEnd: Boolean = false) {
-        if (job?.isActive == true) return
+    /**
+     * Speech recorded by the wake word listener (16 kHz PCM) since just before Sofia's name; taking it also
+     * frees the microphone for the call. Sent to the model first, so a request said together with the name
+     * ("Соню, вийди з телеграму") is heard and done instead of lost.
+     */
+    @Volatile private var preRoll: (() -> ByteArray?)? = null
+
+    fun start(autoEnd: Boolean = false, preRoll: (() -> ByteArray?)? = null) {
+        if (job?.isActive == true) { preRoll?.invoke(); return }
+        this.preRoll = preRoll
         this.autoEnd = autoEnd
         handingOff = false
         // Calling Sofia with the button wakes her from sleep mode.
@@ -263,6 +271,7 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
             }
         } finally {
             withContext(NonCancellable) {
+                preRoll = null
                 teardown()
                 callAudio.stop()
                 LiveCallService.stop(c.appContext)
@@ -313,12 +322,26 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
             val first = withTimeoutOrNull(CONNECT_TIMEOUT_MS) { awaitReady() }
                 ?: return Failure(LiveError(LiveErrorKind.NETWORK, "timeout"))
             if (first is Failure) return first
+            // Take the wake word's recording (this also releases its microphone) before opening ours.
+            val pre = preRoll?.let { take -> preRoll = null; runCatching { take() }.getOrNull() }
             a.start()
             callAudio.route()
             ready = true
             sessionReadyAt = SystemClock.elapsedRealtime()
             _state.update { it.copy(status = LiveStatus.LISTENING, error = null) }
-            if (!greeted && resumeHandle == null) {
+            if (pre != null && pre.size >= MIN_PRE_ROLL_BYTES) {
+                // The user's own words come first: the model hears «Соню, …» and answers or acts on it.
+                greeted = true
+                val pcm = com.mia.ai.assistant.resamplePcm16(pre, com.mia.ai.assistant.WakeMic.RATE, p.micRate)
+                val chunk = p.micRate / 10 * 2 // 100 ms
+                var i = 0
+                while (i < pcm.size) {
+                    val end = minOf(pcm.size, i + chunk)
+                    socket?.send(p.audio(pcm.copyOfRange(i, end)))
+                    i = end
+                }
+                lastUserTextAt = SystemClock.elapsedRealtime()
+            } else if (!greeted && resumeHandle == null) {
                 greeted = true
                 p.greeting(if (autoEnd) WAKE_GREETING else GREETING).forEach { socket?.send(it) }
                 awaitingReply = true
@@ -593,6 +616,8 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
         private const val MAX_RECONNECTS = 3
         private const val CONNECT_TIMEOUT_MS = 15_000L
         private const val AUTO_END_IDLE_MS = 40_000L
+        /** Less than ~0.4 s of recorded speech isn't worth sending: greet instead. */
+        private const val MIN_PRE_ROLL_BYTES = 16_000 * 2 * 4 / 10
         /** Tools that don't put another app in front of the user, so the conversation goes on. */
         private val STAY_TOOLS = setOf(
             com.mia.ai.phone.PhoneActions.TOOL_ALARM, com.mia.ai.phone.PhoneActions.TOOL_TIMER,

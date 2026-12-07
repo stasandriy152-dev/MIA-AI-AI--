@@ -306,6 +306,14 @@
     <string name="phone_control_stopped">Включено, но Android его остановил, поэтому София не может закрывать приложения. Нажми кнопку, выключи «Sofia AI» и включи снова.</string>
     <string name="phone_control_off_notice">Чтобы я могла закрывать и открывать приложения, включи управление телефоном. Нажми здесь и включи «Sofia AI».</string>
     <string name="phone_control_stopped_notice">Android остановил моё управление телефоном, поэтому я не могу закрыть приложение. Нажми здесь, выключи «Sofia AI» и включи снова.</string>
+    <string name="hearing_check">Проверка слуха</string>
+    <string name="hearing_check_hint">Скажи, например, «Сонь, вийди» или «Соню». Здесь сразу видно, что я услышала и откликнулась ли.</string>
+    <string name="hearing_nothing">Пока ничего не услышала. Если говоришь, а здесь пусто, выключи и снова включи слово «Софіє».</string>
+    <string name="hearing_ok">✓ Услышала своё имя и откликнулась</string>
+    <string name="hearing_other_voice">✗ Имя услышала, но голос не похож на твой. Запиши голос ещё раз.</string>
+    <string name="hearing_asleep">Сплю: скажи «Соню, прокинься»</string>
+    <string name="hearing_no_name">Своего имени здесь не услышала ([unk] значит незнакомое слово)</string>
+    <string name="hearing_voice" formatted="true">Сходство голоса %1$d%% (нужно %2$d%%).</string>
     <string name="camera_on">Показать Софии камеру</string>
     <string name="camera_off">Выключить камеру</string>
     <string name="camera_permission_denied">Без доступа к камере София не видит</string>

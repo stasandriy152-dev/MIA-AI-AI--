@@ -28,8 +28,6 @@ import org.vosk.LibVosk
 import org.vosk.LogLevel
 import org.vosk.Model
 import org.vosk.Recognizer
-import org.vosk.android.RecognitionListener
-import org.vosk.android.SpeechService
 
 /**
  * "Софіє" — Sofia answers any time, like a home assistant.
@@ -42,7 +40,7 @@ import org.vosk.android.SpeechService
 class WakeWordService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var model: Model? = null
-    private var speech: SpeechService? = null
+    private var speech: WakeMic? = null
     private var watcher: Job? = null
     private var lastTrigger = 0L
     private var grammar: String? = null
@@ -214,7 +212,12 @@ class WakeWordService : Service() {
             val rec = grammar?.let { g -> runCatching { Recognizer(m, 16000f, g) }.getOrNull() } ?: Recognizer(m, 16000f)
             speaker?.let { rec.setSpeakerModel(it) }
             recognizer = rec
-            speech = SpeechService(rec, 16000f).also { it.startListening(listener) }
+            speech = WakeMic(
+                rec,
+                onPartial = { h -> main.post { check(h, final = false) } },
+                onResult = { h -> main.post { check(h, final = true) } },
+                onError = { e -> Log.w(TAG, "microphone: $e") },
+            ).also { it.start() }
         } catch (e: Throwable) {
             Log.w(TAG, "can't listen: ${e.message}")
         }
@@ -222,18 +225,38 @@ class WakeWordService : Service() {
 
     @Synchronized
     private fun pauseListening() {
-        speech?.let { runCatching { it.stop(); it.shutdown() } }
+        speech?.shutdown()
         speech = null
-        // stop() has joined the recognition thread, so the recognizer is free to close (native memory).
+        // shutdown() has joined the microphone thread, so the recognizer is free to close (native memory).
         recognizer?.let { runCatching { it.close() } }
         recognizer = null
+    }
+
+    /**
+     * The call takes over the microphone: stop listening and hand over what the user said since just
+     * before the name (e.g. «Соню, вийди з телеграму»), so the request isn't lost while connecting.
+     */
+    @Synchronized
+    private fun takeCallAudio(): ByteArray? {
+        val mic = speech ?: return null
+        speech = null
+        val audio = mic.finish()
+        recognizer?.let { runCatching { it.close() } }
+        recognizer = null
+        Log.i(TAG, "handing ${(audio?.size ?: 0) / 32} ms of speech to the call")
+        return audio
     }
 
     /** Free the microphone during a call; listen again when it ends. */
     private suspend fun watchCalls() {
         var prev: com.mia.ai.voice.live.LiveStatus? = null
         (application as MiaApp).container.live.state.collect { st ->
-            if (st.inCall) pauseListening() else if (model != null) listen()
+            // A call started by the wake word keeps the microphone until it takes the recorded speech.
+            if (st.inCall) { if (speech?.capturing != true) pauseListening() }
+            else {
+                speech?.capturing = false
+                if (model != null) listen()
+            }
             if (st.status == com.mia.ai.voice.live.LiveStatus.FAILED && prev != st.status && wakeCall) {
                 wakeCall = false
                 callFailed(st.error)
@@ -261,14 +284,6 @@ class WakeWordService : Service() {
         notifyAlert(text)
     }
 
-    private val listener = object : RecognitionListener {
-        override fun onPartialResult(hypothesis: String?) = check(hypothesis, final = false)
-        override fun onResult(hypothesis: String?) = check(hypothesis, final = true)
-        override fun onFinalResult(hypothesis: String?) {}
-        override fun onError(exception: Exception?) { Log.w(TAG, "recognizer: ${exception?.message}") }
-        override fun onTimeout() {}
-    }
-
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private var pendingCall: Runnable? = null
 
@@ -277,7 +292,11 @@ class WakeWordService : Service() {
      * Only the name starts a voice call — after a short pause, in case a quick command follows it.
      */
     private fun check(json: String?, final: Boolean) {
-        if (json == null || !isWakeWord(json)) return
+        if (json == null) return
+        if (!isWakeWord(json)) {
+            if (final) report(json, Heard.Outcome.NO_NAME)
+            return
+        }
         val now = SystemClock.elapsedRealtime()
         if (now - lastTrigger < 4000) return
         // Her name was (probably) said: wake the server now, while the voice is still being checked.
@@ -295,11 +314,14 @@ class WakeWordService : Service() {
             if (v != null) {
                 val sim = Voiceprint.cosine(p.vector, v)
                 Log.i(TAG, "voice similarity %.2f (needs %.2f)".format(sim, p.threshold))
-                if (sim < p.threshold) return
+                if (sim < p.threshold) { report(json, Heard.Outcome.OTHER_VOICE, sim, p.threshold); return }
+                report(json, Heard.Outcome.HEARD, sim, p.threshold)
             } else Log.i(TAG, "no voice vector, accepting")
         }
         // Sleep mode: Sofia hears only "Соню, прокинься" (or "Соню, слухай").
+        if (final && print == null) report(json, if (isAsleep(this)) Heard.Outcome.ASLEEP else Heard.Outcome.HEARD)
         if (isAsleep(this)) {
+            if (print != null) report(json, Heard.Outcome.ASLEEP)
             if (wakesUp(json)) { setAsleep(this, false); beep(android.media.ToneGenerator.TONE_PROP_BEEP2); lastTrigger = now }
             return
         }
@@ -315,8 +337,8 @@ class WakeWordService : Service() {
             lastTrigger = now
             return
         }
-        if (final) startCall()
-        else if (pendingCall == null) pendingCall = Runnable { pendingCall = null; startCall() }.also { main.postDelayed(it, 1100) }
+        if (final) startCall(lookbackMs = 5000)
+        else if (pendingCall == null) pendingCall = Runnable { pendingCall = null; startCall(lookbackMs = 3500) }.also { main.postDelayed(it, 1100) }
     }
 
     private fun cancelPending() {
@@ -324,17 +346,25 @@ class WakeWordService : Service() {
         pendingCall = null
     }
 
-    private fun startCall() {
+    private fun report(json: String, outcome: Heard.Outcome, similarity: Float? = null, threshold: Float? = null) {
+        val text = Regex("\"(?:text|partial)\"\\s*:\\s*\"([^\"]*)\"").find(json)?.groupValues?.get(1)?.trim().orEmpty()
+        if (text.isEmpty()) return
+        heard.value = Heard(text, outcome, similarity, threshold)
+    }
+
+    private fun startCall(lookbackMs: Long) {
         cancelPending()
         val now = SystemClock.elapsedRealtime()
         if (now - lastTrigger < 4000) return
         lastTrigger = now
         Log.i(TAG, "wake word heard")
-        pauseListening()
+        // Keep recording while the call connects; the call takes this audio and the microphone.
+        val mic = speech
+        if (mic != null) mic.startCapture(lookbackMs) else pauseListening()
         // A short tone right away, so the user knows she heard even if connecting takes a few seconds.
         beep(android.media.ToneGenerator.TONE_PROP_BEEP)
         wakeCall = true
-        (application as MiaApp).container.live.start(autoEnd = true)
+        (application as MiaApp).container.live.start(autoEnd = true, preRoll = if (mic != null) ({ takeCallAudio() }) else null)
     }
 
     /**
@@ -379,6 +409,12 @@ class WakeWordService : Service() {
         super.onDestroy()
     }
 
+    /** One thing the wake word listener heard, and what it did about it. */
+    data class Heard(val text: String, val outcome: Outcome, val similarity: Float? = null, val threshold: Float? = null,
+                     val at: Long = System.currentTimeMillis()) {
+        enum class Outcome { HEARD, OTHER_VOICE, ASLEEP, NO_NAME }
+    }
+
     /** What a quick command said after the name does. */
     enum class QuickCommand { HOME, BACK, SLEEP, WAKE }
 
@@ -394,13 +430,21 @@ class WakeWordService : Service() {
         @Volatile var running = false
             private set
 
+        /** What the wake word listener heard last: shown in settings as a hearing check. */
+        val heard = kotlinx.coroutines.flow.MutableStateFlow<Heard?>(null)
+
         /** Forms of her name that wake her: Софія / Софіє / Софійко, and the short Соня / Соню / Сонечко. */
-        val WAKE_FORMS = listOf("софія", "софіє", "софію", "софійко", "софійка", "соня", "соню", "сонечко")
+        val WAKE_FORMS = listOf(
+            "софія", "софіє", "софію", "софі", "софійко", "софійка", "соня", "соню", "сонь", "соні",
+            "сонечко", "сонечка", "сонько", "сонька", "сонюшка",
+        )
+        private val SHORT_FORMS = setOf("соня", "соню", "сонь", "соні", "сонечко", "сонечка", "сонько", "сонька", "сонюшка", "софі")
 
         /** Words for "close the app / go home" and "back" said right after her name. */
         private val HOME_WORDS = listOf(
             "закрий", "закрити", "закривай", "вийди", "вийти", "виходь",
             "додому", "згорни", "згорнути", "зверни", "головний", "головну", "головна", "сховай", "прибери",
+            "робочий", "робочого", "стіл", "екран",
             "закрой", "выйди", "выйти", "домой", "главный",
         )
         private val BACK_WORDS = listOf("назад")
@@ -466,8 +510,8 @@ class WakeWordService : Service() {
                 val n = AppMatcher.normalize(w)
                 // "софія", "софіє", "софійко" — but not "софі"/"софа"/"софу" (a sofa).
                 (n.startsWith("софі") && n.length in 5..8) ||
-                    // "соня", "соню", "сонечко" — but not "сон"/"сонце"/"сонний".
-                    n == "соня" || n == "соню" || n == "сонечко"
+                    // "соня", "сонь", "сонечко", "софі" — but not "сон"/"сонце"/"сонний"/"софа".
+                    n in SHORT_FORMS
             }
         }
 
