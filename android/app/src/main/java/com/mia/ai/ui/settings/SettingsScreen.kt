@@ -523,6 +523,27 @@ private fun AboutSection() {
     SectionCard(stringResource(R.string.section_about)) {
         Text(stringResource(R.string.app_name) + " ${BuildConfig.VERSION_NAME}", color = p.textPrimary)
         Text(stringResource(R.string.ai_disclosure), color = p.textSecondary, style = MaterialTheme.typography.bodyMedium)
+        CrashReportRow()
+    }
+}
+
+/** Why the app last closed by itself, with a button to copy it (to send to the developer). */
+@Composable
+private fun CrashReportRow() {
+    val p = LocalMiaPalette.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var report by remember { mutableStateOf(com.mia.ai.diag.CrashLog.report(context)) }
+    val text = report ?: return
+    Text(stringResource(R.string.crash_title), color = p.textPrimary)
+    Text(text.take(700), color = p.textSecondary, style = MaterialTheme.typography.bodySmall)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = {
+            val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("Sofia crash", text))
+        }) { Text(stringResource(R.string.crash_copy)) }
+        TextButton(onClick = { com.mia.ai.diag.CrashLog.clear(context); report = com.mia.ai.diag.CrashLog.report(context) }) {
+            Text(stringResource(R.string.crash_clear))
+        }
     }
 }
 

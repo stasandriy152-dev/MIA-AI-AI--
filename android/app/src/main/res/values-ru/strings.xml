@@ -344,8 +344,11 @@
     <string name="wp_poses_hint">Коснись фото, чтобы включить или выключить его. Комната — часть самих фото, поэтому фон отдельно не меняется.</string>
     <string name="courier_section">Курьер: Glovo и Bolt</string>
     <string name="courier_announce">Читать новые заказы вслух</string>
-    <string name="courier_announce_hint">Когда в Glovo или Bolt появляется заказ, София говорит сумму, расстояние и адрес. Нужно «Управление телефоном».</string>
+    <string name="courier_announce_hint">Когда в Glovo или Bolt появляется заказ (на экране, в уведомлении или в SMS), София говорит сумму, откуда и куда, даже если открыто другое приложение. Нужно «Управление телефоном».</string>
     <string name="courier_hint">Скажи: «Соню, бери» (принять), «Соню, доставлено», «Соню, забрал», «Соню, я на месте», «Соню, маршрут», «Соню, позвони клиенту», «Соню, что в заказе?», «Соню, сколько я заработал?». Заказ принимается только по твоей команде. Если София не находит кнопку, скажи «Соню, запомни кнопку принять» и нажми эту кнопку один раз.</string>
     <string name="courier_learned">Обученных кнопок: %1$d</string>
     <string name="courier_forget">Забыть обученные кнопки</string>
+    <string name="crash_title">Почему София закрывалась</string>
+    <string name="crash_copy">Скопировать</string>
+    <string name="crash_clear">Очистить</string>
 </resources>

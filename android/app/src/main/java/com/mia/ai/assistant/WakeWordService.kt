@@ -328,15 +328,17 @@ class WakeWordService : Service() {
         if (now - lastTrigger < 4000) return
         // Her name was (probably) said: wake the server now, while the voice is still being checked.
         if (!isAsleep(this)) warmUpServer()
-        val cmd = quickCommand(json)
-        // "Соню, закрий / назад" only puts the phone on the home screen or one step back: harmless, so it
-        // skips the voice check (the voice is hard to recognise over a video's sound, which is exactly
-        // when the user wants to leave the app).
-        val harmless = (cmd == QuickCommand.HOME || cmd == QuickCommand.BACK) && !isAsleep(this)
+        // A phone action ("Соню, закрий", "Соню, бери") counts only when the command comes right after her name
+        // in the whole, finished phrase: the offline model squeezes any speech or noise into its few words, and
+        // a stray "екран"/"стіл" in the middle of a sentence used to throw the user to the home screen.
+        val raw = quickCommand(json)
+        val action = raw == QuickCommand.HOME || raw == QuickCommand.BACK || raw == QuickCommand.ACCEPT || raw == QuickCommand.DELIVERED
+        if (action && !final) return
+        val cmd = if (action && !commandRightAfterName(json)) null else raw
         // While a video or music plays (e.g. in the app Sofia just opened) its sound spoils the voice
         // vector and the owner gets ignored: then the name alone is enough.
         val mediaPlaying = runCatching { getSystemService(android.media.AudioManager::class.java).isMusicActive }.getOrDefault(false)
-        if (!harmless && !mediaPlaying) print?.let { p ->
+        if (!mediaPlaying) print?.let { p ->
             // The voice is known only at the end of a phrase: wait for it, then check it is the owner.
             if (!final) return
             // Too short to tell the voice (no vector): let it through rather than ignore the owner.
@@ -538,6 +540,19 @@ class WakeWordService : Service() {
             if (running) runCatching {
                 ContextCompat.startForegroundService(context, Intent(context, WakeWordService::class.java).setAction(ACTION_REFRESH))
             }
+        }
+
+        /**
+         * The phrase is just "<name> <command>" (at most one more word, e.g. "Соню, будь ласка, закрий"): the
+         * command word directly follows a form of her name and the phrase is short.
+         */
+        fun commandRightAfterName(voskJson: String): Boolean {
+            val text = Regex("\"(?:text|partial)\"\\s*:\\s*\"([^\"]*)\"").find(voskJson)?.groupValues?.get(1) ?: return false
+            val words = text.lowercase().split(Regex("[^\\p{L}-]+")).filter { it.isNotEmpty() && it != "[unk]" && it != "unk" }
+            val name = words.indexOfFirst { isWakeWord("{\"text\" : \"$it\"}") }
+            if (name < 0 || words.size > name + 4) return false
+            val cmds = HOME_WORDS + BACK_WORDS + ACCEPT_WORDS + DELIVERED_WORDS
+            return words.drop(name + 1).take(2).any { it in cmds }
         }
 
         /** "соню закрий" → HOME, "софіє назад" → BACK, anything else → null (a voice call). */

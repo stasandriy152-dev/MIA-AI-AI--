@@ -302,10 +302,15 @@ object CourierControl {
     suspend fun perform(c: Context, action: Action, openIfHidden: Boolean = true): String {
         val s = SofiaAccessibilityService.instance ?: return NO_SERVICE
         var screen = readWindow(s, courierOnly = true)
+        // Not on the screen, but an order notification came: accept / open it from there.
+        if (screen == null || find(c, screen, action) == null) {
+            fromNotification(s, action)?.let { return it }
+            screen = readWindow(s, courierOnly = true)
+        }
         if (screen == null && !openIfHidden) return "No courier app on the screen."
         if (screen == null) {
             // The courier app isn't on the screen: open it (the offer or order stays there) and look again.
-            val pkg = lastCourierPkg ?: installedCourierApps(c).firstOrNull()?.first
+            val pkg = recentNotified()?.pkg ?: lastCourierPkg ?: installedCourierApps(c).firstOrNull()?.first
                 ?: return "No courier app is open or installed. Ask the user to open Glovo or Bolt first."
             c.packageManager.getLaunchIntentForPackage(pkg)?.let { runCatching { c.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
             delay(1800)
@@ -440,6 +445,7 @@ object CourierControl {
     fun onEvent(s: AccessibilityService, e: AccessibilityEvent) {
         val pkg = e.packageName?.toString() ?: return
         when (e.eventType) {
+            AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED -> { onNotification(s, pkg, e); return }
             AccessibilityEvent.TYPE_VIEW_CLICKED, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED,
             AccessibilityEvent.TYPE_VIEW_SCROLLED, AccessibilityEvent.TYPE_VIEW_SELECTED -> {
                 if (teaching != null) onUserTouched(s, e)
@@ -472,6 +478,77 @@ object CourierControl {
         lastSpokenAt = now
         val inCall = runCatching { (s.application as com.mia.ai.MiaApp).container.live.state.value.inCall }.getOrDefault(false)
         if (!inCall) say(s, offer.summary)
+    }
+
+    // ------------------------------------------------------------------ orders from notifications / SMS
+
+    /** The last order notification from a courier app: lets "Соню, бери" work while another app is on screen. */
+    private class Notified(val pkg: String, val notification: android.app.Notification, val at: Long)
+    @Volatile private var notified: Notified? = null
+    private var lastNotifText: String? = null
+    private var lastNotifAt = 0L
+
+    private val SMS_APPS = setOf("com.google.android.apps.messaging", "com.samsung.android.messaging", "com.android.mms",
+        "com.android.messaging", "com.miui.mms", "com.oneplus.mms")
+    private val COURIER_WORDS = listOf("bolt", "болт", "glovo", "глово")
+    private val ORDER_WORDS = listOf("замовлен", "заказ", "order", "доставк", "delivery", "пропозиц", "offer", "запит", "request")
+
+    private fun recentNotified(): Notified? = notified?.takeIf { SystemClock.elapsedRealtime() - it.at < 120_000 }
+
+    /**
+     * A new order in Glovo or Bolt while another app is open (or the screen is off): it comes as a notification
+     * (or an SMS that mentions Bolt/Glovo). Sofia reads it aloud: what, from where, where to, how much.
+     */
+    private fun onNotification(s: AccessibilityService, pkg: String, e: AccessibilityEvent) {
+        val n = e.parcelableData as? android.app.Notification ?: return
+        val x = n.extras ?: return
+        val title = x.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString().orEmpty().trim()
+        val body = (x.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT) ?: x.getCharSequence(android.app.Notification.EXTRA_TEXT))
+            ?.toString().orEmpty().trim()
+        val text = listOf(title, body).filter { it.isNotEmpty() }.joinToString(". ")
+        if (text.isEmpty()) return
+        val low = text.lowercase()
+        val courier = isCourierPackage(s, pkg)
+        val sms = pkg in SMS_APPS && COURIER_WORDS.any { it in low }
+        if (!courier && !sms) return
+        // Only orders, not "you're online" / promos: an order word, an amount, or an "accept" button on it.
+        val hasAccept = n.actions?.any { a -> score(Item0(a.title?.toString().orEmpty()), Action.ACCEPT.words) >= 50 } == true
+        if (!hasAccept && MONEY.find(text) == null && ORDER_WORDS.none { it in low }) return
+        if (courier) notified = Notified(pkg, n, SystemClock.elapsedRealtime())
+        if (!announceOrders(s)) return
+        val now = SystemClock.elapsedRealtime()
+        if (text == lastNotifText && now - lastNotifAt < 120_000) return
+        lastNotifText = text; lastNotifAt = now
+        // The same order is also on the screen and was read from there a moment ago.
+        if (now - lastSpokenAt < 6_000) return
+        val inCall = runCatching { (s.application as com.mia.ai.MiaApp).container.live.state.value.inCall }.getOrDefault(false)
+        if (inCall) return
+        val app = if (courier) appLabel(s, pkg).replace(Regex("(?i)\\s*(couriers?|кур'єр\\w*)"), "") else "Bolt чи Glovo, есемеска"
+        val spoken = MONEY.replace(text.take(260)) { spokenMoney(it.value) }.let { t -> DISTANCE.replace(t) { spokenKm(it.value) } }
+        lastSpokenAt = now
+        say(s, "$app: $spoken." + if (courier) " Скажи «Соню, бери», щоб прийняти." else "")
+    }
+
+    /** A bare label for scoring a notification button's title. */
+    private fun Item0(text: String) = Item(DUMMY_NODE, text, norm(text), null, Rect(0, 0, 1, 1), clickable = true, slider = false)
+    private val DUMMY_NODE: AccessibilityNodeInfo by lazy { AccessibilityNodeInfo.obtain() }
+
+    /** Accepts from the notification: its own "Прийняти" button, or opens the offer from it. */
+    private suspend fun fromNotification(s: AccessibilityService, action: Action): String? {
+        val n = recentNotified() ?: return null
+        val button = n.notification.actions?.firstOrNull { a -> score(Item0(a.title?.toString().orEmpty()), action.words) >= 50 }
+        if (button != null && runCatching { button.actionIntent.send() }.isSuccess) {
+            if (action == Action.ACCEPT) lastOffer?.let { if (it.pkg == n.pkg) countAccepted(s, it) }
+            return "Pressed «${button.title}» in the ${appLabel(s, n.pkg)} notification."
+        }
+        // Open the offer from the notification, then look for the button on the screen.
+        val opened = runCatching { n.notification.contentIntent?.send(); n.notification.contentIntent != null }.getOrDefault(false)
+        if (!opened) s.packageManager.getLaunchIntentForPackage(n.pkg)?.let { runCatching { s.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+        repeat(6) {
+            delay(400)
+            readWindow(s, courierOnly = true)?.let { sc -> find(s, sc, action)?.let { return null } }
+        }
+        return null
     }
 
     private val MONEY = Regex(

@@ -344,8 +344,11 @@
     <string name="wp_poses_hint">Tap a photo to turn it on or off. The room is part of the photos, so the background can\'t be changed separately.</string>
     <string name="courier_section">Courier: Glovo and Bolt</string>
     <string name="courier_announce">Read new orders aloud</string>
-    <string name="courier_announce_hint">When an order appears in Glovo or Bolt, Sofia says the amount, distance and address. Needs Phone control.</string>
+    <string name="courier_announce_hint">When an order comes in Glovo or Bolt (on screen, in a notification or an SMS), Sofia says the amount, from where and where to, even while another app is open. Needs Phone control.</string>
     <string name="courier_hint">Say: \"Sonya, take it\" (accept), \"Sonya, delivered\", \"Sonya, picked up\", \"Sonya, I\'m here\", \"Sonya, route\", \"Sonya, call the customer\", \"Sonya, what\'s in the order?\", \"Sonya, how much did I earn?\". An order is accepted only on your command. If Sofia can\'t find a button, say \"Sonya, remember the accept button\" and tap that button once.</string>
     <string name="courier_learned">Taught buttons: %1$d</string>
     <string name="courier_forget">Forget taught buttons</string>
+    <string name="crash_title">Why Sofia closed</string>
+    <string name="crash_copy">Copy</string>
+    <string name="crash_clear">Clear</string>
 </resources>
