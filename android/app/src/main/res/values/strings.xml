@@ -293,4 +293,21 @@
     <string name="outfit_white">Біле</string>
     <string name="wake_notification_asleep">Сплю. Скажи «Соню, прокинься», щоб розбудити</string>
     <string name="wake_up_action">Розбудити</string>
+    <string name="wake_alert_channel">Софія не чує</string>
+    <string name="wake_resume">Я перестала слухати, бо телефон закрив мене. Торкнись тут, щоб я знову чула «Соню».</string>
+    <string name="wake_call_failed_network">Я почула тебе, але не змогла з\'єднатися з сервером. Перевір інтернет і скажи «Соню» ще раз.</string>
+    <string name="wake_call_failed_setup">Я почула тебе, але сервер не налаштований. Відкрий налаштування Софії й перевір адресу та токен сервера.</string>
+    <string name="wake_call_failed_limit">Я почула тебе, але безкоштовний ліміт Gemini на зараз вичерпано. Спробуй трохи пізніше.</string>
+    <string name="wake_call_failed_mic">Я почула тебе, але мікрофон зайнятий іншим додатком. Спробуй ще раз.</string>
+    <string name="phone_control_stopped">Увімкнено, але Android його зупинив, тому Софія не може закривати додатки. Натисни кнопку, вимкни «Sofia AI» і знову увімкни.</string>
+    <string name="phone_control_off_notice">Щоб я могла закривати й відкривати додатки, увімкни «Керування телефоном». Торкнись тут і увімкни «Sofia AI».</string>
+    <string name="phone_control_stopped_notice">Android зупинив моє «Керування телефоном», тому я не можу закрити додаток. Торкнись тут, вимкни «Sofia AI» і знову увімкни.</string>
+    <string name="hearing_check">Перевірка слуху</string>
+    <string name="hearing_check_hint">Скажи, наприклад, «Сонь, вийди» або «Соню». Тут одразу видно, що я почула і чи відгукнулась.</string>
+    <string name="hearing_nothing">Поки нічого не почула. Якщо щось говориш, а тут порожньо, вимкни й знову ввімкни слово «Софіє».</string>
+    <string name="hearing_ok">✓ Почула своє ім\'я й відгукнулась</string>
+    <string name="hearing_other_voice">✗ Ім\'я почула, але голос не схожий на твій. Запиши голос ще раз.</string>
+    <string name="hearing_asleep">Сплю: скажи «Соню, прокинься»</string>
+    <string name="hearing_no_name">Свого імені тут не почула ([unk] значить незнайоме слово)</string>
+    <string name="hearing_voice" formatted="true">Схожість голосу %1$d%% (треба %2$d%%).</string>
 </resources>

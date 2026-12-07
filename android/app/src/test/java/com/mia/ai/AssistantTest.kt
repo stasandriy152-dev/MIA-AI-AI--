@@ -21,11 +21,41 @@ class AssistantTest {
         assertFalse(WakeWordService.isWakeWord("""{"text" : "[unk]"}"""))
     }
 
+    @Test fun moreFormsOfHerName() {
+        for (t in listOf("сонь вийди з телеграму", "привіт сонь", "сонечко", "софі відкрий ютуб", "сонька", "соні"))
+            assertTrue(t, WakeWordService.isWakeWord("""{"text" : "$t"}"""))
+        for (t in listOf("сон", "сонний ранок", "софа", "сонця нема"))
+            assertFalse(t, WakeWordService.isWakeWord("""{"text" : "$t"}"""))
+    }
+
+    @Test fun leavingAnAppInOtherWords() {
+        assertEquals(WakeWordService.QuickCommand.HOME, WakeWordService.quickCommand("""{"text" : "сонь вийди з телеграму"}"""))
+        assertEquals(WakeWordService.QuickCommand.HOME, WakeWordService.quickCommand("""{"text" : "соня зайди на робочий стіл"}"""))
+    }
+
+    @Test fun wakeAudioRingKeepsTheLatestSpeech() {
+        val ring = com.mia.ai.assistant.PcmRing(8)
+        ring.write(byteArrayOf(1, 2, 3, 4, 5, 6), 6)
+        ring.write(byteArrayOf(7, 8, 9, 10), 4)
+        assertEquals(10L, ring.total)
+        assertEquals(listOf<Byte>(3, 4, 5, 6, 7, 8, 9, 10), ring.read(0).toList())
+        assertEquals(listOf<Byte>(7, 8, 9, 10), ring.read(6).toList())
+    }
+
+    @Test fun resamplesWakeAudioForTheCall() {
+        val pcm = ByteArray(16_000 * 2) // 1 s at 16 kHz
+        assertEquals(24_000 * 2, com.mia.ai.assistant.resamplePcm16(pcm, 16_000, 24_000).size)
+        assertTrue(com.mia.ai.assistant.resamplePcm16(pcm, 16_000, 16_000) === pcm)
+    }
+
     @Test fun quickCommandsAfterTheName() {
         assertEquals(WakeWordService.QuickCommand.HOME, WakeWordService.quickCommand("""{"partial" : "соню закрий"}"""))
         assertEquals(WakeWordService.QuickCommand.HOME, WakeWordService.quickCommand("""{"text" : "софіє вийди"}"""))
         assertEquals(WakeWordService.QuickCommand.HOME, WakeWordService.quickCommand("""{"text" : "соню на головний екран"}"""))
         assertEquals(WakeWordService.QuickCommand.BACK, WakeWordService.quickCommand("""{"text" : "соня назад"}"""))
+        assertEquals(WakeWordService.QuickCommand.HOME, WakeWordService.quickCommand("""{"text" : "соню закривай"}"""))
+        assertEquals(WakeWordService.QuickCommand.HOME, WakeWordService.quickCommand("""{"text" : "соню сховай це"}"""))
+        assertEquals(WakeWordService.QuickCommand.HOME, WakeWordService.quickCommand("""{"text" : "соня закрой"}"""))
         assertEquals(null, WakeWordService.quickCommand("""{"partial" : "соню"}"""))
         assertEquals(WakeWordService.QuickCommand.SLEEP, WakeWordService.quickCommand("""{"text" : "соню не слухай"}"""))
         assertEquals(WakeWordService.QuickCommand.SLEEP, WakeWordService.quickCommand("""{"text" : "соню спи"}"""))
@@ -61,7 +91,7 @@ class AssistantTest {
         val print = Voiceprint.fromSamples(me)
         assertTrue(Voiceprint.matches(print, floatArrayOf(0.95f, 0.05f, 0.05f)))
         assertFalse(Voiceprint.matches(print, floatArrayOf(0f, 1f, 0f)))
-        assertTrue(print.threshold in 0.35f..0.65f)
+        assertTrue(print.threshold in 0.2f..0.4f)
     }
 
     @Test fun contactNamesWithUkrainianEndings() {

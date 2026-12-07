@@ -13,7 +13,13 @@ import com.mia.ai.MainActivity
  * Lets the user pick Sofia as the phone's "Digital assistant app" (Settings → Apps → Default apps).
  * Then a long press on Home (or the side key, if set so) opens Sofia and starts a voice conversation.
  */
-class SofiaVoiceInteractionService : VoiceInteractionService()
+class SofiaVoiceInteractionService : VoiceInteractionService() {
+    /** Android starts this when Sofia is the phone's assistant (also after a restart): start listening for her name. */
+    override fun onReady() {
+        super.onReady()
+        WakeWordService.startIfEnabled(this)
+    }
+}
 
 class SofiaVoiceSessionService : VoiceInteractionSessionService() {
     override fun onNewSession(args: Bundle?): VoiceInteractionSession = SofiaVoiceSession(this)

@@ -535,10 +535,14 @@ private fun PhoneControlRow() {
     val p = LocalMiaPalette.current
     val context = androidx.compose.ui.platform.LocalContext.current
     var enabled by remember { mutableStateOf(com.mia.ai.phone.SofiaAccessibilityService.isEnabled) }
+    var stopped by remember { mutableStateOf(!enabled && com.mia.ai.phone.SofiaAccessibilityService.enabledInSettings(context)) }
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(owner) {
         val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
-            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) enabled = com.mia.ai.phone.SofiaAccessibilityService.isEnabled
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                enabled = com.mia.ai.phone.SofiaAccessibilityService.isEnabled
+                stopped = !enabled && com.mia.ai.phone.SofiaAccessibilityService.enabledInSettings(context)
+            }
         }
         owner.lifecycle.addObserver(obs)
         onDispose { owner.lifecycle.removeObserver(obs) }
@@ -546,8 +550,9 @@ private fun PhoneControlRow() {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.phone_control), color = p.textPrimary)
         Text(
-            stringResource(if (enabled) R.string.phone_control_on else R.string.phone_control_off),
-            color = if (enabled) p.online else p.textSecondary, style = MaterialTheme.typography.bodyMedium,
+            stringResource(when { enabled -> R.string.phone_control_on; stopped -> R.string.phone_control_stopped; else -> R.string.phone_control_off }),
+            color = if (enabled) p.online else if (stopped) MaterialTheme.colorScheme.error else p.textSecondary,
+            style = MaterialTheme.typography.bodyMedium,
         )
         if (!enabled) {
             OutlinedButton(onClick = { com.mia.ai.phone.PhoneActions.openAccessibilitySettings(context) }, modifier = Modifier.fillMaxWidth()) {
@@ -556,6 +561,34 @@ private fun PhoneControlRow() {
         }
         Text(stringResource(R.string.phone_control_hint), color = p.textSecondary, style = MaterialTheme.typography.bodySmall)
     }
+}
+
+/** Hearing check: shows what the wake word listener heard last and whether it answered, live. */
+@Composable
+private fun HearingCheckRow() {
+    val p = LocalMiaPalette.current
+    val heard by com.mia.ai.assistant.WakeWordService.heard.collectAsStateWithLifecycle()
+    Text(stringResource(R.string.hearing_check), color = p.textPrimary)
+    Text(stringResource(R.string.hearing_check_hint), color = p.textSecondary, style = MaterialTheme.typography.bodySmall)
+    val h = heard
+    if (h == null) {
+        Text(stringResource(R.string.hearing_nothing), color = p.textSecondary, style = MaterialTheme.typography.bodyMedium)
+        return
+    }
+    Text("«${h.text}»", color = p.textPrimary, style = MaterialTheme.typography.titleMedium)
+    val verdict = when (h.outcome) {
+        com.mia.ai.assistant.WakeWordService.Heard.Outcome.HEARD -> stringResource(R.string.hearing_ok)
+        com.mia.ai.assistant.WakeWordService.Heard.Outcome.OTHER_VOICE -> stringResource(R.string.hearing_other_voice)
+        com.mia.ai.assistant.WakeWordService.Heard.Outcome.ASLEEP -> stringResource(R.string.hearing_asleep)
+        com.mia.ai.assistant.WakeWordService.Heard.Outcome.NO_NAME -> stringResource(R.string.hearing_no_name)
+    }
+    val voice = if (h.similarity != null && h.threshold != null)
+        " " + stringResource(R.string.hearing_voice, (h.similarity * 100).toInt(), (h.threshold * 100).toInt()) else ""
+    Text(
+        verdict + voice,
+        color = if (h.outcome == com.mia.ai.assistant.WakeWordService.Heard.Outcome.HEARD) p.online else if (h.outcome == com.mia.ai.assistant.WakeWordService.Heard.Outcome.NO_NAME) p.textSecondary else MaterialTheme.colorScheme.error,
+        style = MaterialTheme.typography.bodyMedium,
+    )
 }
 
 /** "Only my voice": record the owner's voiceprint for the wake word, or forget it. */
@@ -618,6 +651,7 @@ private fun AssistantRows(vm: SettingsViewModel, s: AppSettings) {
             else Text(stringResource(R.string.wake_downloading, (d * 100).toInt()), color = p.accentSoft, style = MaterialTheme.typography.bodySmall)
         }
         if (s.wakeWord) MyVoiceRows(vm)
+        if (s.wakeWord) HearingCheckRow()
 
         Text(stringResource(R.string.assistant_default), color = p.textPrimary)
         Text(stringResource(R.string.assistant_default_hint), color = p.textSecondary, style = MaterialTheme.typography.bodySmall)
