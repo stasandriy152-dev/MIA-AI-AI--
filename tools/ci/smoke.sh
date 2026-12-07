@@ -34,6 +34,8 @@ adb shell settings put secure enabled_accessibility_services $PKG/$PKG.phone.Sof
 adb shell settings put secure accessibility_enabled 1
 adb shell am start -W -n $PKG/.MainActivity
 sleep 25
+adb exec-out screencap -p > smoke-app.png || true
+echo "SCREENSHOT3_B64_BEGIN"; base64 -w0 smoke-app.png; echo; echo "SCREENSHOT3_B64_END"
 end
 
 step "Live wallpaper preview"
