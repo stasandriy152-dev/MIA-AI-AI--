@@ -342,4 +342,7 @@
     <string name="wp_change_5m">5 min</string>
     <string name="wp_poses">Poses and outfits</string>
     <string name="wp_poses_hint">Tap a photo to turn it on or off. The room is part of the photos, so the background can\'t be changed separately.</string>
+    <string name="wp_crash_title">Last app crash</string>
+    <string name="wp_crash_share">Share</string>
+    <string name="wp_crash_clear">Clear</string>
 </resources>

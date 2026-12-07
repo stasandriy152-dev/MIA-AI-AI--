@@ -342,4 +342,7 @@
     <string name="wp_change_5m">5 мин</string>
     <string name="wp_poses">Позы и образы</string>
     <string name="wp_poses_hint">Коснись фото, чтобы включить или выключить его. Комната — часть самих фото, поэтому фон отдельно не меняется.</string>
+    <string name="wp_crash_title">Последний сбой приложения</string>
+    <string name="wp_crash_share">Отправить</string>
+    <string name="wp_crash_clear">Очистить</string>
 </resources>
