@@ -338,6 +338,36 @@ object CourierControl {
         return if (press(s, item, swipe = false)) "Pressed «${item.text}»." else "The phone refused to press «${item.text}»."
     }
 
+    /**
+     * Writes to the customer in the courier app's chat: opens the chat, types [text] and presses Send.
+     * Returns "Pressed ..." when sent.
+     */
+    suspend fun messageCustomer(c: Context, text: String): String {
+        if (text.isBlank()) return "No message text."
+        val s = SofiaAccessibilityService.instance ?: return NO_SERVICE
+        fun field(): AccessibilityNodeInfo? = readWindow(s, courierOnly = true)?.items
+            ?.firstOrNull { it.node.isEditable }?.node
+        var input = field()
+        if (input == null) {
+            val r = perform(c, Action.CHAT)
+            if (!r.startsWith("Pressed")) return "Couldn't open the chat with the customer. $r"
+            repeat(8) { if (input == null) { delay(400); input = field() } }
+        }
+        val box = input ?: return "Opened the chat but can't find where to type. Ask the user to type it."
+        box.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        val args = android.os.Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        }
+        if (!box.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return "Couldn't type the message. Ask the user to type it."
+        delay(300)
+        val screen = readWindow(s, courierOnly = true) ?: return "Typed the message but lost the screen; ask the user to press Send."
+        val send = screen.items.map { it to score(it, SEND_WORDS) }.filter { it.second > 0 }.maxByOrNull { it.second }?.first
+            ?: return "Typed «$text», but can't find the Send button. Ask the user to press it."
+        return if (press(s, send, swipe = false)) "Pressed Send: the customer got «$text»." else "Typed «$text», but the phone refused to press Send."
+    }
+
+    private val SEND_WORDS = listOf("надіслати", "відправити", "send", "send message", "отправить", "отправить сообщение")
+
     /** What is on the screen now (courier app first): texts and buttons, for "що там?", "яка адреса?". */
     fun readScreen(c: Context): String {
         val s = SofiaAccessibilityService.instance ?: return NO_SERVICE
@@ -454,17 +484,40 @@ object CourierControl {
 
     private fun amountOf(money: String): Double? = Regex("\\d{1,5}(?:[.,]\\d{1,2})?").find(money)?.value?.replace(',', '.')?.toDoubleOrNull()
 
+    /** Labels before the pickup place / the customer's address in offer cards. */
+    private val FROM_LABELS = listOf("забрати", "забрати з", "заклад", "ресторан", "магазин", "звідки", "pickup", "pick up", "pick up at",
+        "restaurant", "store", "from", "забрать", "откуда", "заведение")
+    private val TO_LABELS = listOf("доставити", "доставка", "клієнт", "куди", "адреса клієнта", "drop off", "drop-off", "dropoff",
+        "deliver to", "customer", "to", "доставить", "клиент", "куда")
+
+    /** The text right after a label like "Забрати:" (or on the same line after the colon). */
+    private fun afterLabel(texts: List<String>, labels: List<String>): String? {
+        val ls = labels.map { norm(it) }
+        texts.forEachIndexed { i, t ->
+            val head = norm(t.substringBefore(':'))
+            if (head in ls) {
+                val rest = t.substringAfter(':', "").trim()
+                if (rest.length >= 3) return rest.take(80)
+                texts.getOrNull(i + 1)?.takeIf { it.length in 3..80 && MONEY.find(it) == null }?.let { return it }
+            }
+        }
+        return null
+    }
+
     private fun summarize(c: Context, pkg: String, texts: List<String>, money: String?): String {
         val all = texts.joinToString("  ")
         val km = DISTANCE.findAll(all).map { it.value }.distinct().take(2).toList()
         val min = MINUTES.find(all)?.value
-        val places = texts.filter { STREET.containsMatchIn(it) && it.length in 6..80 }.distinct().take(2)
+        val places = texts.filter { STREET.containsMatchIn(it) && it.length in 6..80 }.distinct()
+        val from = afterLabel(texts, FROM_LABELS) ?: places.getOrNull(0)?.takeIf { places.size >= 2 }
+        val to = afterLabel(texts, TO_LABELS)?.takeIf { it != from } ?: places.lastOrNull()?.takeIf { it != from }
         val parts = buildList {
             add("Нове замовлення в ${appLabel(c, pkg).replace(Regex("(?i)\\s*(couriers?|кур'єр\\w*)"), "")}")
             money?.let { add(spokenMoney(it)) }
             if (km.isNotEmpty()) add(km.joinToString(", ") { spokenKm(it) })
             min?.let { add(it.replace("хв", "хвилин").replace("min", "хвилин").replace("мин", "хвилин")) }
-            places.forEach { add(it) }
+            from?.let { add("Звідки: $it") }
+            to?.let { add("Куди: $it") }
         }
         return parts.joinToString(". ") + ". Скажи «Соню, бери», щоб прийняти."
     }

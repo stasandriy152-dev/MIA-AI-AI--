@@ -11,6 +11,7 @@ object CourierTools {
     const val TOOL_TAP = "tap_on_screen"
     const val TOOL_TEACH = "teach_button"
     const val TOOL_EARNINGS = "courier_earnings"
+    const val TOOL_MESSAGE = "message_customer"
 
     private val ACTIONS = CourierControl.Action.entries.joinToString(", ") { it.id }
 
@@ -19,7 +20,7 @@ object CourierTools {
             "Press a button in the user's courier app (Glovo Couriers, Bolt Courier). The user is a courier and is DRIVING: " +
                 "act at once, then confirm in 2–3 words. accept = take the offered order: ONLY when the user clearly tells you to " +
                 "take/accept it right now (\"бери\", \"візьми\", \"прийми замовлення\"), never on your own, never because an order came. " +
-                "decline = skip the offer (only on request). picked_up = order collected at the restaurant. arrived = \"я на місці\". " +
+                "decline = skip the offer (only on request). picked_up = order collected at the restaurant. arrived = the app's \"I'm here\" button (it tells the customer); if the user wants a chat message instead, use message_customer. " +
                 "delivered = order handed over. navigate = the app's route/map button (if there is none, use navigate_to with the " +
                 "address from read_screen). call = call the customer. chat = open the chat with the customer. online/offline = start/" +
                 "stop the shift. confirm = press OK/confirm in a dialog that appeared.",
@@ -35,11 +36,15 @@ object CourierTools {
             "Teach mode: the next button the user taps (or slides) is remembered for this action, for when courier_action can't " +
                 "find it. Use for \"запам'ятай кнопку прийняти\", \"навчись натискати доставлено\".",
             listOf(ToolParam("action", "string", "One of: $ACTIONS"))),
+        ToolSpec(TOOL_MESSAGE,
+            "Write to the customer in the courier app's chat and send it, e.g. \"Я на місці\", \"Буду через 5 хвилин\", \"Спускайтеся, будь ласка\". " +
+                "Send only what the user asked to send; for short standard phrases like \"я на місці\" send at once, for anything longer say the text first and send after \"так\".",
+            listOf(ToolParam("text", "string", "The message, in the language the user said it"))),
         ToolSpec(TOOL_EARNINGS, "How many orders the user accepted today and roughly how much they pay (\"скільки я заробив?\")."),
     )
 
     /** Tools after which the call ends right away (the user is driving): only a successful button press. */
-    fun endsCall(name: String, result: String) = (name == TOOL_ACTION || name == TOOL_TAP) && result.startsWith("Pressed")
+    fun endsCall(name: String, result: String) = (name == TOOL_ACTION || name == TOOL_TAP || name == TOOL_MESSAGE) && result.startsWith("Pressed")
 
     /** Tools after which the call stays open even if an app came to the screen. */
     val STAY = setOf(TOOL_READ_SCREEN, TOOL_TEACH, TOOL_EARNINGS)
@@ -60,6 +65,7 @@ object CourierTools {
                 CourierControl.startTeaching(a)
             }
             TOOL_EARNINGS -> CourierControl.earningsToday(c)
+            TOOL_MESSAGE -> CourierControl.messageCustomer(c, args["text"].orEmpty())
             else -> "Unknown action $name."
         }
     }.getOrElse { "Failed: ${it.message}" }
