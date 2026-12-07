@@ -52,4 +52,13 @@ class SkillsTest {
         assertEquals("clear sky", Weather.describe(0))
         assertEquals("snow", Weather.describe(73))
     }
+
+    @Test fun musicAppsByName() {
+        assertEquals("soundcloud", com.mia.ai.skills.MusicPlayer.byName("саундклауд")?.id)
+        assertEquals("soundcloud", com.mia.ai.skills.MusicPlayer.byName("SoundCloud")?.id)
+        assertEquals("youtube_music", com.mia.ai.skills.MusicPlayer.byName("ютуб музика")?.id)
+        assertEquals("youtube", com.mia.ai.skills.MusicPlayer.byName("ютуб")?.id)
+        assertEquals(null, com.mia.ai.skills.MusicPlayer.byName("Океан Ельзи"))
+        assertTrue(com.mia.ai.skills.MusicPlayer.isLikes("мої лайки"))
+    }
 }

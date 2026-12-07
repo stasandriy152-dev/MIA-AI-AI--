@@ -54,8 +54,8 @@ class SofiaSkills(private val c: AppContainer) {
             TOOL_BRIEFING -> briefing(args["place"])
             TOOL_WEATHER -> weatherFor(args["place"]) ?: "Weather service is not reachable right now."
             TOOL_SET_CITY -> { homeCity = args["city"].orEmpty(); "Saved: the user lives in $homeCity (used for the weather)." }
-            TOOL_MEDIA -> media(args["action"].orEmpty())
-            TOOL_PLAY_MUSIC -> playMusic(args["query"].orEmpty())
+            TOOL_MEDIA -> media(args["action"].orEmpty(), args["app"])
+            TOOL_PLAY_MUSIC -> playMusic(args["query"].orEmpty(), args["app"])
             TOOL_READ_NOTIFICATIONS -> readNotifications(args["app"])
             TOOL_REPLY -> reply(args["number"], args["text"].orEmpty())
             else -> "Unknown action $name."
@@ -149,17 +149,29 @@ class SofiaSkills(private val c: AppContainer) {
 
     // ------------------------------------------------------------------ music
 
-    private suspend fun media(action: String): String = withContext(Dispatchers.Main) {
+    /** The music app the user prefers (set when they name one: "увімкни в саундклауді"). */
+    var musicApp: String
+        get() = prefs.getString(KEY_MUSIC_APP, "").orEmpty()
+        set(v) { prefs.edit().putString(KEY_MUSIC_APP, v).apply() }
+
+    private suspend fun media(action: String, appName: String?): String = withContext(Dispatchers.Main) {
         val am = context.getSystemService(AudioManager::class.java) ?: return@withContext "Audio is not available."
         fun key(code: Int) {
             am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
             am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
         }
+        // With notification access Sofia talks to the player itself (the exact app), else media keys go to the last one.
+        val player = MusicPlayer.controller(context, MusicPlayer.byName(appName))
+        val who = player?.let { " in ${MusicPlayer.label(context, it.packageName)}" }.orEmpty()
+        val t = player?.transportControls
         when (action.lowercase().trim()) {
-            "play", "resume" -> { key(KeyEvent.KEYCODE_MEDIA_PLAY); c.phone.markLaunched(); "Music resumed (the last player continues)." }
-            "pause", "stop" -> { key(KeyEvent.KEYCODE_MEDIA_PAUSE); "Music paused." }
-            "next" -> { key(KeyEvent.KEYCODE_MEDIA_NEXT); c.phone.markLaunched(); "Next track." }
-            "previous", "prev", "back" -> { key(KeyEvent.KEYCODE_MEDIA_PREVIOUS); c.phone.markLaunched(); "Previous track." }
+            "play", "resume" -> {
+                if (t != null) t.play() else if (!resumeApp(appName)) key(KeyEvent.KEYCODE_MEDIA_PLAY)
+                c.phone.markLaunched(); "Music resumed$who."
+            }
+            "pause", "stop" -> { if (t != null) t.pause() else key(KeyEvent.KEYCODE_MEDIA_PAUSE); "Music paused$who." }
+            "next" -> { if (t != null) t.skipToNext() else key(KeyEvent.KEYCODE_MEDIA_NEXT); c.phone.markLaunched(); "Next track$who." }
+            "previous", "prev", "back" -> { if (t != null) t.skipToPrevious() else key(KeyEvent.KEYCODE_MEDIA_PREVIOUS); c.phone.markLaunched(); "Previous track$who." }
             "volume_up", "louder" -> { repeat(2) { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0) }; volumeNote(am) }
             "volume_down", "quieter" -> { repeat(2) { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, 0) }; volumeNote(am) }
             "mute" -> { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0); "Music muted." }
@@ -168,29 +180,64 @@ class SofiaSkills(private val c: AppContainer) {
         }
     }
 
+    /** "Увімкни саундклауд": opens the named app and presses play so it continues where the user left off. */
+    private fun resumeApp(appName: String?): Boolean {
+        val app = MusicPlayer.byName(appName) ?: return false
+        if (!MusicPlayer.installed(context, app)) return false
+        val launch = MusicPlayer.launchIntent(context, app) ?: return false
+        c.phone.launch(launch)
+        c.appScope.launch {
+            kotlinx.coroutines.delay(2500)
+            val am = context.getSystemService(AudioManager::class.java) ?: return@launch
+            MusicPlayer.controller(context, app)?.transportControls?.play() ?: run {
+                am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY))
+                am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY))
+            }
+        }
+        return true
+    }
+
     private fun volumeNote(am: AudioManager): String {
         val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
         return "Music volume is now ${am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / max}%."
     }
 
-    private fun playMusic(query: String): String {
-        if (query.isBlank()) return playLast()
-        val search = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).apply {
-            putExtra(android.app.SearchManager.QUERY, query)
-            putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
+    private fun playMusic(query: String, appName: String?): String {
+        val named = MusicPlayer.byName(appName) ?: MusicPlayer.byName(query)?.takeIf { appName.isNullOrBlank() && query.trim().length < 20 }
+        if (named != null) musicApp = named.id
+        val app = named ?: MusicPlayer.byId(musicApp)
+        if (app != null && !MusicPlayer.installed(context, app)) return "${app.label} is not installed on this phone. Offer YouTube instead."
+        // Only the app's name ("увімкни саундклауд"): continue what was playing there.
+        val q = if (named != null && MusicPlayer.byName(query) == named) "" else query.trim()
+        if (q.isBlank()) return if (app != null && resumeApp(app.id)) "Opened ${app.label} and pressed play." else playLast()
+
+        if (app != null) {
+            // 1) The player is already running: ask it to search and play (no taps needed).
+            if (MusicPlayer.playFromSession(context, app, q)) { c.phone.markLaunched(); return "Playing \"$q\" in ${app.label}." }
+            // 2) The app accepts "play from search".
+            MusicPlayer.searchIntent(context, app, q)?.let { i ->
+                val r = c.phone.launch(i, "Playing \"$q\" in ${app.label}.")
+                if (!r.startsWith("No app")) return r
+            }
+            // 3) Its own search page: then press play after it opens, or the user taps the track.
+            MusicPlayer.searchPage(app, q)?.let { i ->
+                val r = c.phone.launch(i, "Opened \"$q\" in ${app.label}. If it doesn't start by itself, the user taps the first track.")
+                if (!r.startsWith("No app")) {
+                    c.appScope.launch {
+                        kotlinx.coroutines.delay(3500)
+                        if (MusicPlayer.playFromSession(context, app, q)) c.phone.markLaunched()
+                    }
+                    return r
+                }
+            }
         }
-        val pm = context.packageManager
-        // Prefer a music app the user has (YouTube Music, Spotify...), else any app that plays from search.
-        val handlers = pm.queryIntentActivities(search, 0).map { it.activityInfo.packageName }
-        val preferred = MUSIC_APPS.firstOrNull { it in handlers } ?: handlers.firstOrNull()
-        if (preferred != null) {
-            search.setPackage(preferred)
-            val r = c.phone.launch(search, "Playing \"$query\".")
+        MusicPlayer.searchIntent(context, null, q)?.let { i ->
+            val r = c.phone.launch(i, "Playing \"$q\".")
             if (!r.startsWith("No app")) return r
         }
         // Fallback: YouTube search for the song.
-        val yt = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.youtube.com/results?search_query=" + android.net.Uri.encode(query)))
-        return c.phone.launch(yt, "Opened \"$query\" on YouTube: the user taps the song.")
+        val yt = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.youtube.com/results?search_query=" + android.net.Uri.encode(q)))
+        return c.phone.launch(yt, "Opened \"$q\" on YouTube: the user taps the song.")
     }
 
     private fun playLast(): String {
@@ -245,10 +292,9 @@ class SofiaSkills(private val c: AppContainer) {
         private const val PREFS = "sofia_skills"
         private const val KEY_ANNOUNCE = "announce_messages"
         private const val KEY_CITY = "home_city"
+        private const val KEY_MUSIC_APP = "music_app"
         private val HUMAN get() = SimpleDateFormat("EEE d MMM HH:mm", Locale.ENGLISH)
         private val TIME get() = SimpleDateFormat("HH:mm", Locale.ENGLISH)
-        private val MUSIC_APPS = listOf("com.google.android.apps.youtube.music", "com.spotify.music", "deezer.android.app",
-            "com.apple.android.music", "com.soundcloud.android")
 
         const val TOOL_REMEMBER = "remember"
         const val TOOL_FORGET = "forget"
@@ -288,10 +334,12 @@ class SofiaSkills(private val c: AppContainer) {
             ToolSpec(TOOL_BRIEFING, "Morning briefing: date, weather, next alarm, today's reminders, upcoming dates, unread messages. Use for \"що сьогодні?\", \"як мій день?\", \"доброго ранку, що там?\".", listOf(PLACE)),
             ToolSpec(TOOL_WEATHER, "Current weather and forecast for today and tomorrow.", listOf(PLACE)),
             ToolSpec(TOOL_SET_CITY, "Save the user's home city for the weather when they tell you where they live.", listOf(ToolParam("city", "string", "City"))),
-            ToolSpec(TOOL_MEDIA, "Control the music or video playing on the phone.", listOf(
-                ToolParam("action", "string", "play, pause, next, previous, volume_up, volume_down, mute or unmute"))),
-            ToolSpec(TOOL_PLAY_MUSIC, "Play a song, artist, playlist or genre in the user's music app (or YouTube).", listOf(
-                ToolParam("query", "string", "What to play, e.g. \"Океан Ельзи\", \"спокійна музика\""))),
+            ToolSpec(TOOL_MEDIA, "Control the music or video playing on the phone (SoundCloud, Spotify, YouTube Music...).", listOf(
+                ToolParam("action", "string", "play, pause, next, previous, volume_up, volume_down, mute or unmute"),
+                ToolParam("app", "string", "Music app if the user named it, e.g. \"soundcloud\"", required = false))),
+            ToolSpec(TOOL_PLAY_MUSIC, "Play a song, artist, playlist or genre in a music app: SoundCloud, Spotify, YouTube Music, YouTube. If the user names no app, the app they used last is taken. With app only and no song (\"увімкни саундклауд\"), it continues what was playing there. \"мої лайки\" on SoundCloud opens their likes.", listOf(
+                ToolParam("query", "string", "What to play, e.g. \"Океан Ельзи\", \"спокійна музика\", \"мої лайки\"; empty to continue", required = false),
+                ToolParam("app", "string", "soundcloud, spotify, youtube_music or youtube, if the user named one", required = false))),
             ToolSpec(TOOL_READ_NOTIFICATIONS, "Read the user's recent notifications and chat messages (Telegram, Viber, WhatsApp, SMS...).", listOf(
                 ToolParam("app", "string", "Only from this app, if the user said", required = false))),
             ToolSpec(TOOL_REPLY, "Answer a chat message through its notification. ALWAYS first say the exact text you will send and who gets it, and call this only after the user clearly confirms (\"так\", \"відправ\").", listOf(
