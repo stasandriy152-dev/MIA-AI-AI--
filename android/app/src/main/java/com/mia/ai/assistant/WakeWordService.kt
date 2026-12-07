@@ -332,7 +332,8 @@ class WakeWordService : Service() {
         // in the whole, finished phrase: the offline model squeezes any speech or noise into its few words, and
         // a stray "екран"/"стіл" in the middle of a sentence used to throw the user to the home screen.
         val raw = quickCommand(json)
-        val action = raw == QuickCommand.HOME || raw == QuickCommand.BACK || raw == QuickCommand.ACCEPT || raw == QuickCommand.DELIVERED
+        val action = raw == QuickCommand.HOME || raw == QuickCommand.BACK || raw == QuickCommand.ACCEPT || raw == QuickCommand.DELIVERED ||
+            raw in MUSIC_COMMANDS
         if (action && !final) return
         val cmd = if (action && !commandRightAfterName(json)) null else raw
         // While a video or music plays (e.g. in the app Sofia just opened) its sound spoils the voice
@@ -368,6 +369,12 @@ class WakeWordService : Service() {
             cancelPending()
             lastTrigger = now
             runCourier(cmd)
+            return
+        }
+        if (cmd != null && cmd in MUSIC_COMMANDS) {
+            cancelPending()
+            lastTrigger = now
+            runMusic(cmd)
             return
         }
         if ((cmd == QuickCommand.HOME || cmd == QuickCommand.BACK) && runQuick(cmd)) {
@@ -432,6 +439,23 @@ class WakeWordService : Service() {
      * "Соню, бери" / "Соню, доставлено": presses the button in the courier app (Glovo, Bolt) right away, offline.
      * Only when the courier app is on the screen; a high tone = done, a low tone + a short phrase = not found.
      */
+    /**
+     * "Соню, пауза / далі / назад / гучніше / тихіше / продовжи": done instantly without a voice call (which would
+     * hear the music too), through the player itself when Sofia has notification access, else media keys.
+     */
+    private fun runMusic(cmd: QuickCommand) {
+        val action = when (cmd) {
+            QuickCommand.PAUSE -> "pause"; QuickCommand.PLAY -> "play"; QuickCommand.NEXT -> "next"
+            QuickCommand.PREVIOUS -> "previous"; QuickCommand.LOUDER -> "louder"; else -> "quieter"
+        }
+        scope.launch {
+            val r = runCatching { (application as MiaApp).container.skills.execute(com.mia.ai.skills.SofiaSkills.TOOL_MEDIA, mapOf("action" to action)) }
+                .getOrElse { "failed: ${it.message}" }
+            Log.i(TAG, "music quick command $cmd: $r")
+            beep(if (r.startsWith("failed") || r.startsWith("Unknown")) android.media.ToneGenerator.TONE_SUP_ERROR else android.media.ToneGenerator.TONE_PROP_ACK)
+        }
+    }
+
     private fun runCourier(cmd: QuickCommand) {
         val action = if (cmd == QuickCommand.ACCEPT) com.mia.ai.courier.CourierControl.Action.ACCEPT
         else com.mia.ai.courier.CourierControl.Action.DELIVERED
@@ -474,7 +498,7 @@ class WakeWordService : Service() {
     }
 
     /** What a quick command said after the name does. */
-    enum class QuickCommand { HOME, BACK, SLEEP, WAKE, ACCEPT, DELIVERED }
+    enum class QuickCommand { HOME, BACK, SLEEP, WAKE, ACCEPT, DELIVERED, PAUSE, PLAY, NEXT, PREVIOUS, LOUDER, QUIETER }
 
     companion object {
         private const val TAG = "WakeWord"
@@ -484,6 +508,9 @@ class WakeWordService : Service() {
         private const val ACTION_RESUME = "com.mia.ai.RESUME_WAKE_WORD"
         private const val ALERT_CHANNEL = "sofia_wake_alerts"
         private const val ALERT_ID = 4713
+
+        private val MUSIC_COMMANDS = setOf(QuickCommand.PAUSE, QuickCommand.PLAY, QuickCommand.NEXT, QuickCommand.PREVIOUS,
+            QuickCommand.LOUDER, QuickCommand.QUIETER)
 
         @Volatile var running = false
             private set
@@ -511,6 +538,14 @@ class WakeWordService : Service() {
         private val DELIVERED_WORDS = listOf("доставлено", "доставив", "доставила", "доставил", "віддав", "віддала")
         /** "Соню, спи / не слухай / помовч" → sleep mode; "Соню, прокинься / слухай" → back. */
         private val SLEEP_WORDS = listOf("спи", "засинай", "поспи", "відпочинь", "помовч", "замовкни", "мовчи", "відпочивай")
+        /** Music, right here on the phone, over the playing music: "Соню, пауза / далі / гучніше". */
+        private val PAUSE_WORDS = listOf("пауза", "паузу", "стоп", "зупини", "зупинись")
+        private val PLAY_WORDS = listOf("продовжи", "продовжуй", "грай", "граю", "відтвори", "play")
+        private val NEXT_WORDS = listOf("далі", "наступна", "наступну", "наступний", "пропусти", "скіпни", "дальше", "следующая")
+        private val PREVIOUS_WORDS = listOf("попередня", "попередню", "попередній", "предыдущая")
+        private val LOUDER_WORDS = listOf("гучніше", "голосніше", "громче")
+        private val QUIETER_WORDS = listOf("тихіше", "потихіше", "тише")
+        private val MUSIC_WORDS get() = PAUSE_WORDS + PLAY_WORDS + NEXT_WORDS + PREVIOUS_WORDS + LOUDER_WORDS + QUIETER_WORDS
         private val WAKE_WORDS = listOf("прокинься", "прокидайся", "прокинся", "прокидайсь", "вставай", "слухай", "повернись")
 
         /**
@@ -551,7 +586,7 @@ class WakeWordService : Service() {
             val words = text.lowercase().split(Regex("[^\\p{L}-]+")).filter { it.isNotEmpty() && it != "[unk]" && it != "unk" }
             val name = words.indexOfFirst { isWakeWord("{\"text\" : \"$it\"}") }
             if (name < 0 || words.size > name + 5) return false
-            val cmds = HOME_WORDS + BACK_WORDS + ACCEPT_WORDS + DELIVERED_WORDS
+            val cmds = HOME_WORDS + BACK_WORDS + ACCEPT_WORDS + DELIVERED_WORDS + MUSIC_WORDS
             return words.drop(name + 1).take(3).any { it in cmds }
         }
 
@@ -566,6 +601,12 @@ class WakeWordService : Service() {
                 words.any { it in DELIVERED_WORDS } -> QuickCommand.DELIVERED
                 words.any { it in HOME_WORDS } -> QuickCommand.HOME
                 words.any { it in BACK_WORDS } -> QuickCommand.BACK
+                words.any { it in PAUSE_WORDS } -> QuickCommand.PAUSE
+                words.any { it in NEXT_WORDS } -> QuickCommand.NEXT
+                words.any { it in PREVIOUS_WORDS } -> QuickCommand.PREVIOUS
+                words.any { it in LOUDER_WORDS } -> QuickCommand.LOUDER
+                words.any { it in QUIETER_WORDS } -> QuickCommand.QUIETER
+                words.any { it in PLAY_WORDS } -> QuickCommand.PLAY
                 else -> null
             }
         }
@@ -575,7 +616,7 @@ class WakeWordService : Service() {
             if (vocabulary == null) return null
             val known = WAKE_FORMS.filter { it in vocabulary }.distinct()
             if (known.isEmpty()) return null
-            val commands = (HOME_WORDS + BACK_WORDS + SLEEP_WORDS + WAKE_WORDS + ACCEPT_WORDS + DELIVERED_WORDS + "не").distinct().filter { it in vocabulary }
+            val commands = (HOME_WORDS + BACK_WORDS + SLEEP_WORDS + WAKE_WORDS + ACCEPT_WORDS + DELIVERED_WORDS + MUSIC_WORDS + "не").distinct().filter { it in vocabulary }
             return (known + commands + "[unk]").joinToString(",", "[", "]") { "\"$it\"" }
         }
 

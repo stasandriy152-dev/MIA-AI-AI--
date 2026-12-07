@@ -28,6 +28,20 @@ class AssistantTest {
             assertFalse(t, WakeWordService.isWakeWord("""{"text" : "$t"}"""))
     }
 
+    @Test fun musicCommandsOverPlayingMusic() {
+        val q = WakeWordService.Companion
+        assertEquals(WakeWordService.QuickCommand.PAUSE, q.quickCommand("""{"text" : "соню пауза"}"""))
+        assertEquals(WakeWordService.QuickCommand.PAUSE, q.quickCommand("""{"text" : "соню стоп"}"""))
+        assertEquals(WakeWordService.QuickCommand.NEXT, q.quickCommand("""{"text" : "соню далі"}"""))
+        assertEquals(WakeWordService.QuickCommand.NEXT, q.quickCommand("""{"text" : "соню наступна"}"""))
+        assertEquals(WakeWordService.QuickCommand.LOUDER, q.quickCommand("""{"text" : "соню гучніше"}"""))
+        assertEquals(WakeWordService.QuickCommand.QUIETER, q.quickCommand("""{"text" : "соню тихіше"}"""))
+        assertEquals(WakeWordService.QuickCommand.PLAY, q.quickCommand("""{"text" : "соню продовжи"}"""))
+        assertTrue(q.commandRightAfterName("""{"text" : "соню пауза"}"""))
+        assertFalse(q.commandRightAfterName("""{"text" : "пауза [unk] [unk] [unk] [unk] [unk] [unk] соню"}"""))
+        assertEquals(null, q.quickCommand("""{"text" : "соню постав будильник"}"""))
+    }
+
     @Test fun leavingAnAppInOtherWords() {
         assertEquals(WakeWordService.QuickCommand.HOME, WakeWordService.quickCommand("""{"text" : "сонь вийди з телеграму"}"""))
         assertEquals(WakeWordService.QuickCommand.HOME, WakeWordService.quickCommand("""{"text" : "соня зайди на робочий стіл"}"""))
