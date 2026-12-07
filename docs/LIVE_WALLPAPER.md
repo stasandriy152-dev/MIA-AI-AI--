@@ -70,3 +70,6 @@ pastes only one area: eyes (each eye on its own, so the glasses rims stay the ph
 mouth + chin (aligned again on the points around the mouth) for 6 lip levels with morphed in-betweens, eyes + mouth
 for the wide smile and the surprised face. PortraitFrame has `think` (eyes up while thinking) and `surprise`
 (2.5 s after the mood turns surprised). It is the start pose, the pose she talks in, and the floating bubble's face.
+2026-12-07: Стас's separate full-size photos (blink, wink, 3 mouths, light smile, thinking, big smile) replace the sheet
+tiles (photoN.png, fitted and colour-matched each on its own); surprise still comes from the sheet. All patch kinds
+now cross-fade (neighbouring levels blended), surprise fades in/out.

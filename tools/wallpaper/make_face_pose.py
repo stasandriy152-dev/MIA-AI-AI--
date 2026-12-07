@@ -12,6 +12,9 @@ Patches = only the changed pixels, soft alpha, lossy WebP; portrait.json like ma
 
 Usage (python with mediapipe, opencv, numpy):
   python3 make_face_pose.py frames_dir out_pose_dir face_landmarker.task [base_photo]
+Separate full-size expression photos (photo2.png .. photo12.png in frames_dir, same numbers) are used instead of the
+sheet tiles where present: each is fitted on its own (eye corners + nose, the points an expression moves least) and
+colour-matched on its own, since every file has its own crop and colours.
 base_photo (optional): the full-size photo the sheet was made from. Then it is the base, frame 1 of the sheet is only
 used to even out colour/light differences between the sheet and the photo (low-frequency difference added to every
 frame), and the expressions are scaled onto the photo's face.
@@ -103,13 +106,20 @@ frames = {1: (base, pb)}
 # other tile only shifted onto the calm tile (median of the stable points).
 p1 = detect(cv2.cvtColor(cv2.imread(os.path.join(src, 'up1.png')), cv2.COLOR_BGR2RGB))
 M1, _ = cv2.estimateAffinePartial2D(p1[STABLE], pb[STABLE])
+PHOTO_ANCHORS = [33, 133, 362, 263, 168, 6, 197, 195, 1, 4, 5, 98, 327]
+separate = set()
 for n in ((1,) if base_photo else ()) + (2, 3, 4, 5, 6, 9, 10, 11, 12):
-    f = os.path.join(src, f'up{n}.png')
+    photo = os.path.join(src, f'photo{n}.png')
+    f = photo if (n != 1 and os.path.exists(photo)) else os.path.join(src, f'up{n}.png')
     if not os.path.exists(f): continue
     im = cv2.cvtColor(cv2.imread(f), cv2.COLOR_BGR2RGB)
     p = detect(im)
-    shift = np.median(p1[STABLE] - p[STABLE], axis=0)
-    M = M1.copy(); M[:, 2] += M1[:, :2] @ shift
+    if f == photo:
+        separate.add(n)
+        M, _ = cv2.estimateAffinePartial2D(p[PHOTO_ANCHORS], pb[PHOTO_ANCHORS])
+    else:
+        shift = np.median(p1[STABLE] - p[STABLE], axis=0)
+        M = M1.copy(); M[:, 2] += M1[:, :2] @ shift
     w = cv2.warpAffine(im, M, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
     pw = (np.c_[p, np.ones(len(p))] @ M.T).astype(np.float32)
     frames[n if not (base_photo and n == 1) else 0] = (w, pw)
@@ -120,11 +130,23 @@ if base_photo and 0 in frames:
     skin = np.zeros((H, W), np.uint8)
     cv2.fillConvexPoly(skin, cv2.convexHull(pb[OVAL].astype(np.int32)), 255)
     skin = cv2.erode(skin, np.ones((int(face_w * 0.08) | 1,) * 2, np.uint8)) > 0
-    ref, s1 = base[skin], frames[0][0][skin]
-    gain = ref.std(0) / np.maximum(s1.std(0), 1e-3); off = ref.mean(0) - s1.mean(0) * gain
+    ref = base[skin]
+    def match(img, src_px):
+        g = ref.std(0) / np.maximum(src_px.std(0), 1e-3); o = ref.mean(0) - src_px.mean(0) * g
+        return np.clip(img * g + o, 0, 255), g, o
+    s1 = frames[0][0][skin]
     for n in list(frames):
-        if n not in (0, 1): frames[n] = (np.clip(frames[n][0] * gain + off, 0, 255), frames[n][1])
-    print('colour matched to the photo: gain', gain.round(2), 'offset', off.round(1))
+        if n in (0, 1): continue
+        if n in separate:
+            # its own colours: matched on its own (aligned) face skin
+            fs = np.zeros((H, W), np.uint8)
+            cv2.fillConvexPoly(fs, cv2.convexHull(frames[n][1][OVAL].astype(np.int32)), 255)
+            fs = (cv2.erode(fs, np.ones((int(face_w * 0.08) | 1,) * 2, np.uint8)) > 0) & skin
+            img, g, o = match(frames[n][0], frames[n][0][fs])
+        else:
+            img, g, o = match(frames[n][0], s1)
+        frames[n] = (img, frames[n][1])
+        print('frame', n, 'separate photo' if n in separate else 'sheet tile', 'colour gain', g.round(2))
 
 
 LEFT_EYE = [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246]

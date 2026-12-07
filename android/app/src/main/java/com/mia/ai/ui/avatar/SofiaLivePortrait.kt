@@ -214,32 +214,34 @@ class LivePortrait private constructor(
         canvas.scale(s, s, pivotX, bh)
         canvas.rotate(f.swayDeg, pivotX, pivotY)
         canvas.drawBitmap(base, 0f, 0f, paint)
-        val mi = (f.mouth * mouth.size + 0.35f).toInt().coerceIn(0, mouth.size)
-        val surprised = mi == 0 && f.surprise > 0.5f && surprise.isNotEmpty()
-        if (mi > 0) mouth[mi - 1].let { canvas.drawBitmap(it.bitmap, it.x, it.y, paint) }
-        else if (surprised) surprise[0].let { canvas.drawBitmap(it.bitmap, it.x, it.y, paint) }
-        else {
-            val si = (f.smile * smile.size + 0.3f).toInt().coerceIn(0, smile.size)
-            if (si > 0) smile[si - 1].let { canvas.drawBitmap(it.bitmap, it.x, it.y, paint) }
-        }
-        // the surprised face has its own (wide open) eyes
-        if (!surprised) {
-            val bi = lidLevel(f.blink).coerceAtMost(blink.size)
-            val wi = lidLevel(f.wink).coerceAtMost(wink.size)
-            when {
-                bi > 0 -> blink[bi - 1].let { canvas.drawBitmap(it.bitmap, it.x, it.y, paint) }
-                wi > 0 -> wink[wi - 1].let { canvas.drawBitmap(it.bitmap, it.x, it.y, paint) }
-                f.think > 0.5f && think.isNotEmpty() -> think[0].let { canvas.drawBitmap(it.bitmap, it.x, it.y, paint) }
-            }
-        }
+        // Every expression fades in and out (two neighbouring levels cross-fade), so nothing jumps.
+        val mouthV = (f.mouth * 1.15f * mouth.size).coerceIn(0f, mouth.size.toFloat())
+        val speak = (mouthV).coerceAtMost(1f)
+        val surpriseA = if (surprise.isEmpty()) 0f else f.surprise.coerceIn(0f, 1f) * (1f - speak)
+        if (surpriseA < 1f) blend(canvas, smile, f.smile * smile.size, alpha * (1f - surpriseA) * (1f - speak))
+        if (surpriseA > 0f) draw(canvas, surprise[0], alpha * surpriseA)
+        blend(canvas, mouth, mouthV, alpha.toFloat())
+        // eyes (the surprised face has its own wide open eyes)
+        val eyesA = alpha * (1f - surpriseA)
+        if (think.isNotEmpty() && f.think > 0f) draw(canvas, think[0], eyesA * f.think.coerceIn(0f, 1f))
+        blend(canvas, wink, f.wink * wink.size, eyesA)
+        blend(canvas, blink, f.blink * blink.size, eyesA)
         canvas.restore()
     }
 
-    private fun lidLevel(v: Float) = when {
-        v > 0.85f -> 3
-        v > 0.55f -> 2
-        v > 0.2f -> 1
-        else -> 0
+    private fun draw(canvas: Canvas, p: PortraitPatch, a: Float) {
+        if (a < 3f) return
+        paint.alpha = a.toInt().coerceIn(0, 255)
+        canvas.drawBitmap(p.bitmap, p.x, p.y, paint)
+    }
+
+    /** Level [v] (0 .. list.size) of a list of patches: level floor(v) fully, the next one faded by the fraction. */
+    private fun blend(canvas: Canvas, list: List<PortraitPatch>, v: Float, a: Float) {
+        if (list.isEmpty() || v <= 0f || a < 3f) return
+        val i = v.toInt().coerceIn(0, list.size)
+        val frac = (v - i).coerceIn(0f, 1f)
+        if (i >= 1) draw(canvas, list[i - 1], a)
+        if (i < list.size && frac > 0.02f) draw(canvas, list[i], a * frac)
     }
 
     /**
@@ -374,7 +376,8 @@ class PortraitAnimator(seed: Long = System.nanoTime()) {
         laughLeft = max(0f, laughLeft - dt)
         lastMood = mood
         surpriseLeft = max(0f, surpriseLeft - dt)
-        frame.surprise = if (surpriseLeft > 0f && !speaking) 1f else 0f
+        val surpriseTarget = if (surpriseLeft > 0f && !speaking) 1f else 0f
+        frame.surprise += (surpriseTarget - frame.surprise) * (1f - exp(-dt * 7f))
         // Smile while she is not talking: wide when happy, light when flirty (on photos with two smiles).
         val smileTarget = when {
             !canSmile || speaking -> 0f
