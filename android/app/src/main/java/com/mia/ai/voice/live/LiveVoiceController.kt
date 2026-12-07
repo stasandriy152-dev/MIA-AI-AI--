@@ -445,12 +445,30 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
                     // confirms in a few words and hangs up. "Софіє" (wake word) calls her back.
                     val launched = e.name !in STAY_TOOLS && e.name !in com.mia.ai.skills.SofiaSkills.STAY &&
                         e.name !in com.mia.ai.courier.CourierTools.STAY && c.phone.lastLaunchAt >= before
-                    val handOff = launched || pressed
-                    if (launched) {
+                    // The call goes on in the other app (the user asked for that): only if the app starts playing
+                    // sound (video, music) she hangs up after a moment, so she doesn't take that sound for the user.
+                    // A phone call (the line needs the microphone) and navigation (it talks) still end the call.
+                    val leaves = launched && (e.name == com.mia.ai.phone.PhoneActions.TOOL_CALL || e.name == com.mia.ai.phone.PhoneActions.TOOL_NAVIGATE)
+                    val handOff = pressed || leaves
+                    if (leaves) {
                         handingOff = true
                         audio?.micEnabled = false
-                        result += " The app is now on the screen, so the voice call ends: confirm in 2–4 words only (e.g. \"Відкрила, приємного перегляду!\"), no questions."
-                    } else if (pressed) {
+                        result += " The voice call ends now: confirm in 2–4 words only, no questions."
+                    } else if (launched) {
+                        result += " The app is now on the screen. The call goes on: confirm in a few words and keep listening to the user."
+                        val call = job
+                        scope.launch {
+                            delay(3500)
+                            val music = runCatching { c.appContext.getSystemService(android.media.AudioManager::class.java).isMusicActive }.getOrDefault(false)
+                            if (job == call && music) {
+                                Log.i(TAG, "the opened app plays sound: ending the call")
+                                handingOff = true
+                                audio?.micEnabled = false
+                                endAfterSpeech()
+                            }
+                        }
+                    }
+                    if (pressed) {
                         handingOff = true
                         audio?.micEnabled = false
                         result += " Done; the voice call ends now: confirm in 1–3 words only (e.g. \"Прийняла!\", \"Готово\"), no questions."
