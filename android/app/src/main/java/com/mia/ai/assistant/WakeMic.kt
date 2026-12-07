@@ -20,6 +20,8 @@ class WakeMic(
     private val onError: (String) -> Unit,
 ) : Thread("sofia-wake-mic") {
     @Volatile private var stopping = false
+    /** False once the loop ended by itself (microphone lost): the service then starts a new one. */
+    val alive: Boolean get() = isAlive && !stopping
     /** While a call is connecting: only record (for the call), don't recognise. */
     @Volatile var capturing = false
     private val ring = PcmRing(RATE * 2 * RING_SECONDS)
@@ -48,12 +50,20 @@ class WakeMic(
     @SuppressLint("MissingPermission") // the service runs only after RECORD_AUDIO was granted
     override fun run() {
         val min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        val rec = runCatching {
-            AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT, maxOf(min, RATE * 2 / 2))
-        }.getOrNull()
-        if (rec == null || rec.state != AudioRecord.STATE_INITIALIZED) {
-            rec?.release()
+        // Right after a voice call the microphone can still be busy for a moment (the call is releasing
+        // it, the phone is leaving call mode): try for a few seconds instead of giving up at once.
+        var rec: AudioRecord? = null
+        for (attempt in 0 until 20) {
+            if (stopping) return
+            val r = runCatching {
+                AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT, maxOf(min, RATE * 2 / 2))
+            }.getOrNull()
+            if (r != null && r.state == AudioRecord.STATE_INITIALIZED) { rec = r; break }
+            r?.release()
+            runCatching { sleep(300) }
+        }
+        if (rec == null) {
             onError("microphone not available")
             return
         }
@@ -61,6 +71,7 @@ class WakeMic(
         var lastPartial = ""
         try {
             rec.startRecording()
+            if (rec.recordingState != AudioRecord.RECORDSTATE_RECORDING) { onError("recording did not start"); return }
             while (!stopping) {
                 val n = rec.read(buf, 0, buf.size)
                 if (n < 0) { onError("read error $n"); break }
