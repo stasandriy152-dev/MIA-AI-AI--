@@ -24,7 +24,7 @@ opts = vision.FaceLandmarkerOptions(base_options=BaseOptions(model_asset_path=mo
 lmk = vision.FaceLandmarker.create_from_options(opts)
 
 
-NO_SMILE = {'b_sweater_shy'}   # mouth hidden behind the sleeve: a smile patch would bend the sweater
+NO_SMILE = {'shy'}   # mouth hidden behind the sleeve: a smile patch would bend the sweater
 
 
 def detect(rgb):

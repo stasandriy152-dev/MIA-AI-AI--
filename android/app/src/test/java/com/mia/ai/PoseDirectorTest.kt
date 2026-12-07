@@ -105,4 +105,45 @@ class PoseDirectorTest {
         assertTrue(seen.size > 1)
         assertTrue(seen.all { it.startsWith("lean") })
     }
+
+    private val talkPoses = listOf(
+        PoseInfo("lean_1", "lean", true, true, canTalk = true), PoseInfo("lean_2", "lean", true, true, canTalk = true),
+        PoseInfo("shy", "shy", true, false, canTalk = false), PoseInfo("teddy", "teddy", true, true, canTalk = true),
+    )
+
+    @Test fun conversationKeepsThePoseAndIgnoresTaps() {
+        val d = SofiaPoseDirector(talkPoses, Random(3), startId = "lean_1")
+        d.setConversation(true)
+        assertTrue(d.inConversation)
+        assertNull(d.view.next)
+        d.run(1f)
+        assertTrue(d.onTapElsewhere())
+        assertNull(d.view.next)
+        assertFalse(d.onDoubleTap())
+        d.run(300f)
+        assertEquals("lean_1", d.view.current)
+        assertNull(d.view.next)
+    }
+
+    @Test fun conversationMovesAwayFromAPoseThatCannotTalk() {
+        val d = SofiaPoseDirector(talkPoses, Random(3), startId = "shy")
+        d.setConversation(true)
+        assertNotEquals(null, d.view.next)
+        d.run(3f)
+        assertNotEquals("shy", d.view.current)
+        assertNull(d.view.next)
+        d.run(120f)
+        assertNotEquals("shy", d.view.current)
+    }
+
+    @Test fun automaticChangesResumeAfterTheConversation() {
+        val d = SofiaPoseDirector(talkPoses, Random(3), startId = "lean_1")
+        d.autoIntervalS = 20f
+        d.setConversation(true); d.run(100f)
+        assertEquals("lean_1", d.view.current)
+        d.setConversation(false)
+        var changed = false
+        repeat(30 * 60) { d.update(1f / 30f); if (d.view.current != "lean_1" || d.view.next != null) changed = true }
+        assertTrue(changed)
+    }
 }

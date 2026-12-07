@@ -13,19 +13,30 @@ import android.util.Log
 import android.view.Choreographer
 import android.view.SurfaceHolder
 import com.mia.ai.MainActivity
+import com.mia.ai.MiaApp
 import com.mia.ai.ai.Mood
 import com.mia.ai.ui.avatar.LivePortrait
 import com.mia.ai.ui.avatar.PortraitAnimator
 import com.mia.ai.ui.avatar.PortraitFrame
 import com.mia.ai.ui.avatar.SofiaAvatarSettings
 import com.mia.ai.voice.LipFrame
+import com.mia.ai.voice.live.LiveStatus
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 
 /**
  * Live wallpaper: Sofia from her real photos on the home screen ([PoseEngine]). She breathes, sways, blinks, now and
  * then moves a little or changes pose; tap her face and she smiles and winks, tap elsewhere and she changes pose,
- * double tap and she greets you. Settings: [WallpaperSettingsActivity]. Nothing is drawn while the wallpaper is
+ * double tap and she greets you. While you talk to her by voice (the app, the wake word or the assistant button) she
+ * listens, thinks and moves her lips with her voice right on the wallpaper, and keeps one pose. Settings: [WallpaperSettingsActivity]. Nothing is drawn while the wallpaper is
  * hidden. Without the pose set in the APK it falls back to the single live photo ([PortraitEngine]).
  */
 class SofiaWallpaperService : WallpaperService() {
@@ -73,6 +84,8 @@ class SofiaWallpaperService : WallpaperService() {
         private var pendingTap: Runnable? = null
         private var saver = false
         private var nextPowerCheck = 0L
+        private val container = runCatching { (application as MiaApp).container }.getOrNull()
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
@@ -82,6 +95,13 @@ class SofiaWallpaperService : WallpaperService() {
                 main.post { if (!destroyed) { applyPrefs(p); wake() } }
             }
             ensureLoaded(director.view.current)
+            // The voice conversation runs in this same process: follow it so she reacts on the wallpaper too.
+            container?.let { c ->
+                combine(c.live.state, c.live.speaking) { s, sp -> s.status to sp }
+                    .distinctUntilChanged()
+                    .onEach { if (!destroyed) wake() }
+                    .launchIn(scope)
+            }
         }
 
         private fun applyPrefs(p: WallpaperPrefs) {
@@ -173,7 +193,11 @@ class SofiaWallpaperService : WallpaperService() {
             } ?: false
             if (onFace) {
                 if (director.onTapFace()) { smileUntil = SystemClock.elapsedRealtime() + 3500L; animator.wink(); react() }
-            } else if (director.onTapElsewhere()) react()
+            } else if (director.onTapElsewhere()) {
+                // In a conversation she doesn't change pose: she just smiles at you.
+                if (director.inConversation) smileUntil = SystemClock.elapsedRealtime() + 2500L
+                react()
+            }
         }
 
         private fun react() {
@@ -205,14 +229,31 @@ class SofiaWallpaperService : WallpaperService() {
             // Don't start a cross-fade before the next photo is decoded.
             val nextReady = v.next == null || cache.containsKey(v.next)
             if (v.next != null) ensureLoaded(v.next)
+            // Voice conversation: she keeps a pose that can talk, listens, thinks and moves her lips with her voice.
+            val live = container?.live
+            val status = live?.state?.value?.status ?: LiveStatus.IDLE
+            val inCall = live?.state?.value?.inCall == true
+            director.setConversation(inCall)
+            director.view.next?.let { ensureLoaded(it) }
             if (nextReady) director.update(dt)
-            poses.firstOrNull { it.id == director.view.current }?.let { animator.canBlink = it.canBlink; animator.canSmile = it.canSmile }
-            val mood = if (now < smileUntil) Mood.HAPPY else Mood.NEUTRAL
-            animator.update(dt, LipFrame.SILENT, speaking = false, parallax = parallax, mood = mood)
+            val pose = poses.firstOrNull { it.id == director.view.current }
+            pose?.let { animator.canBlink = it.canBlink; animator.canSmile = it.canSmile }
+            // Lips only on the photo that has mouth patches and only once the cross-fade to it is over.
+            val speaking = inCall && live?.speaking?.value == true && pose?.canTalk == true && director.view.next == null
+            val lip = if (speaking) live!!.lipFrame() else LipFrame.SILENT
+            val mood = when {
+                now < smileUntil -> Mood.HAPPY
+                inCall -> container?.brain?.mood?.value ?: Mood.NEUTRAL
+                else -> Mood.NEUTRAL
+            }
+            val listening = inCall && (status == LiveStatus.LISTENING || status == LiveStatus.USER_SPEAKING)
+            val thinking = inCall && (status == LiveStatus.THINKING || status == LiveStatus.CONNECTING || status == LiveStatus.RECONNECTING)
+            animator.intensity = when { prefs.autoAnimations -> prefs.intensity; inCall -> 0.6f; else -> 0f }
+            animator.update(dt, lip, speaking = speaking, parallax = parallax, mood = mood, listening = listening, thinking = thinking)
             drawFrame()
 
-            // Everything still (animations off, no fade, no reaction): stop drawing until something happens.
-            val still = !prefs.autoAnimations && !director.isFading && now >= smileUntil && director.view.next == null
+            // Everything still (animations off, no call, no fade, no reaction): stop drawing until something happens.
+            val still = !prefs.autoAnimations && !inCall && !director.isFading && now >= smileUntil && director.view.next == null
             if (still) running = false else Choreographer.getInstance().postFrameCallback(this)
         }
 
@@ -241,6 +282,7 @@ class SofiaWallpaperService : WallpaperService() {
             stop()
             pendingTap?.let { main.removeCallbacks(it) }; pendingTap = null
             stopPrefs?.invoke(); stopPrefs = null
+            scope.cancel()
             loader.shutdownNow()
             cache.clear()
             super.onDestroy()

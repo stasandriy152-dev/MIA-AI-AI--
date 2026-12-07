@@ -9,6 +9,8 @@ data class PoseInfo(
     val group: String,
     val canBlink: Boolean,
     val canSmile: Boolean,
+    /** Has lip patches: her lips can move with her voice in this photo. */
+    val canTalk: Boolean = false,
 )
 
 /** What the wallpaper should show right now. */
@@ -32,6 +34,9 @@ data class PoseView(
  * 4. Idle: the current photo breathes and blinks (done by the animator, not here).
  *
  * Changes are soft cross-fades; while one runs, new requests wait (a user one replaces a waiting automatic one).
+ *
+ * During a voice conversation ([setConversation]) she stays in one photo where her lips can move: nothing automatic
+ * happens, and if the current photo can't talk she moves to one that can.
  */
 class SofiaPoseDirector(
     poses: List<PoseInfo>,
@@ -74,6 +79,26 @@ class SofiaPoseDirector(
         if (current !in enabled && next == null) request(enabled.first(), Reason.USER)
     }
 
+    /** True while a voice conversation is going on. */
+    var inConversation = false
+        private set
+
+    fun setConversation(active: Boolean) {
+        if (active == inConversation) return
+        inConversation = active
+        if (active) {
+            returnTo = null
+            pending = null
+            val shown = next ?: current
+            if (!shown.canTalk) {
+                val talk = enabled.filter { it.canTalk }.ifEmpty { all.filter { it.canTalk } }
+                (talk.filter { it.group == shown.group }.ifEmpty { talk }).randomOrNull(rnd)?.let { request(it, Reason.USER) }
+            }
+        } else {
+            lastUserAt = t // a short pause before automatic changes resume
+        }
+    }
+
     val view: PoseView get() = PoseView(current.id, next?.id, fade)
     val isFading: Boolean get() = next != null
 
@@ -86,7 +111,7 @@ class SofiaPoseDirector(
         if (next == null) {
             pending?.let { (p, r) -> pending = null; start(p, r); return }
             returnTo?.let { back -> if (t >= returnAt) { returnTo = null; start(back, Reason.GREETING); return } }
-            if (!autoEnabled) return
+            if (!autoEnabled || inConversation) return
             // A user reaction a moment ago: give it time before anything automatic.
             if (t - lastUserAt < 8f) return
             if (autoIntervalS > 0f && t >= nextAuto) { pickOther(differentGroup = true)?.let { start(it, Reason.AUTO) }; scheduleAuto(); scheduleScene(); return }
@@ -97,7 +122,9 @@ class SofiaPoseDirector(
     /** Tap on an empty spot: she changes pose. Returns false when ignored (touch off, or too soon after the last tap). */
     fun onTapElsewhere(): Boolean {
         if (!touchEnabled || t - lastUserAt < 0.8f) return false
-        lastUserAt = t; returnTo = null
+        lastUserAt = t
+        if (inConversation) return true // she is talking to you: no pose change, the engine just makes her smile
+        returnTo = null
         val p = pickOther(differentGroup = rnd.nextFloat() < 0.6f) ?: return false
         request(p, Reason.USER); return true
     }
@@ -110,7 +137,7 @@ class SofiaPoseDirector(
 
     /** Double tap: the greeting pose for a few seconds, then the pose she was in. */
     fun onDoubleTap(): Boolean {
-        if (!touchEnabled) return false
+        if (!touchEnabled || inConversation) return false
         lastUserAt = t
         val g = enabled.firstOrNull { it.id == greetingId } ?: all.firstOrNull { it.id == greetingId } ?: return false
         val back = next ?: current

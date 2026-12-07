@@ -4,97 +4,113 @@
    "id": "blacksweater",
    "group": "blacksweater",
    "blink": true,
-   "smile": true
+   "smile": true,
+   "talk": true
   },
   {
    "id": "greytee",
    "group": "greytee",
    "blink": true,
-   "smile": true
+   "smile": true,
+   "talk": true
   },
   {
    "id": "hoodie",
    "group": "hoodie",
    "blink": true,
-   "smile": true
+   "smile": true,
+   "talk": true
   },
   {
    "id": "lean_1",
    "group": "lean",
    "blink": true,
-   "smile": true
+   "smile": true,
+   "talk": true
   },
   {
    "id": "lean_2",
    "group": "lean",
    "blink": true,
-   "smile": true
+   "smile": true,
+   "talk": true
   },
   {
    "id": "lean_3",
    "group": "lean",
    "blink": true,
-   "smile": true
+   "smile": true,
+   "talk": true
   },
   {
    "id": "peace",
    "group": "peace",
    "blink": false,
-   "smile": true
+   "smile": true,
+   "talk": true
   },
   {
    "id": "reach_1",
    "group": "reach",
    "blink": false,
-   "smile": true
+   "smile": true,
+   "talk": true
   },
   {
    "id": "reach_2",
    "group": "reach",
    "blink": true,
-   "smile": true
+   "smile": true,
+   "talk": true
   },
   {
    "id": "shy",
    "group": "shy",
    "blink": true,
-   "smile": true
+   "smile": false,
+   "talk": false
   },
   {
    "id": "skirt",
    "group": "skirt",
    "blink": true,
-   "smile": true
+   "smile": true,
+   "talk": true
   },
   {
    "id": "sportsit",
    "group": "sportsit",
    "blink": true,
-   "smile": true
+   "smile": true,
+   "talk": true
   },
   {
    "id": "stretch",
    "group": "stretch",
    "blink": false,
-   "smile": true
+   "smile": true,
+   "talk": true
   },
   {
    "id": "teddy",
    "group": "teddy",
    "blink": true,
-   "smile": true
+   "smile": true,
+   "talk": true
   },
   {
    "id": "winedress",
    "group": "winedress",
    "blink": false,
-   "smile": true
+   "smile": true,
+   "talk": true
   },
   {
    "id": "winetop",
    "group": "winetop",
    "blink": true,
-   "smile": true
+   "smile": true,
+   "talk": true
   }
  ]
 }

@@ -37,3 +37,18 @@
 4. `python3 tools/wallpaper/make_poses.py фото_папка android/app/src/main/assets/wallpaper/poses face_landmarker.task`
    (mediapipe, opencv): кадрує, знаходить обличчя, робить шматки моргання/підморгування/усмішки (WebP), `poses.json`.
    Фото із закритими очима/підморгуванням не моргають, із закритим ротом — не усміхаються.
+
+## Talking on the wallpaper
+
+The voice conversation (wake word «Соню», the assistant button or the app's voice mode) runs in the same process as
+the wallpaper, so `PoseEngine` follows `AppContainer.live`:
+
+- While a call is on, `SofiaPoseDirector.setConversation(true)` keeps one pose: no automatic or tap pose changes,
+  no greeting. If the shown photo can't talk (no mouth patches, e.g. `shy`), she moves once to a photo that can,
+  preferably of the same group.
+- Lips: `mouth_1..6.webp` per pose (tools/wallpaper/add_mouths.py, from MediaPipe lip landmarks: dark interior and
+  faint teeth drawn over the closed mouth), picked by the loudness of her voice (`LiveVoiceController.lipFrame()`).
+  It is an overlay on a still photo, not real face animation.
+- Listening (`LISTENING`/`USER_SPEAKING`): head leans in. Thinking/connecting: head tilts the other way.
+- Mood from her reply (`MiaBrain.mood`, set by `VoiceMood`): smile for happy, smile + wink for flirty.
+- A tap during the call: she smiles, no pose change. The frame loop keeps running only while the call is on.

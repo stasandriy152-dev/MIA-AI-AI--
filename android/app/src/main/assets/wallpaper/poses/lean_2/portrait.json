@@ -62,5 +62,36 @@
    "y": 297
   }
  ],
- "mouth": []
+ "mouth": [
+  {
+   "file": "mouth_1.webp",
+   "x": 183,
+   "y": 474
+  },
+  {
+   "file": "mouth_2.webp",
+   "x": 156,
+   "y": 474
+  },
+  {
+   "file": "mouth_3.webp",
+   "x": 139,
+   "y": 474
+  },
+  {
+   "file": "mouth_4.webp",
+   "x": 138,
+   "y": 474
+  },
+  {
+   "file": "mouth_5.webp",
+   "x": 127,
+   "y": 474
+  },
+  {
+   "file": "mouth_6.webp",
+   "x": 127,
+   "y": 474
+  }
+ ]
 }

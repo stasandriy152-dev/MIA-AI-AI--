@@ -84,7 +84,7 @@ object PoseLibrary {
         val a = JSONObject(json).getJSONArray("poses")
         return (0 until a.length()).map { i ->
             val o = a.getJSONObject(i)
-            PoseInfo(o.getString("id"), o.optString("group", o.getString("id")), o.optBoolean("blink", true), o.optBoolean("smile", true))
+            PoseInfo(o.getString("id"), o.optString("group", o.getString("id")), o.optBoolean("blink", true), o.optBoolean("smile", true), o.optBoolean("talk", false))
         }
     }
 }

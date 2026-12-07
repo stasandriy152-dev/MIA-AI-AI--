@@ -50,17 +50,6 @@
    "y": 381
   }
  ],
- "smile": [
-  {
-   "file": "smile_1.webp",
-   "x": 132,
-   "y": 366
-  },
-  {
-   "file": "smile_2.webp",
-   "x": 113,
-   "y": 358
-  }
- ],
+ "smile": [],
  "mouth": []
 }
