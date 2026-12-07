@@ -242,7 +242,7 @@ private class BubbleView(context: Context, private val owner: SofiaBubble) : Vie
             // narrowed: no blinking there), 3) the live photo chosen in Settings.
             val full = LivePortrait.load(context, "talk_1", PoseLibrary.ROOT)
             val talk = if (full == null) LivePortrait.load(context, "reach_talk", PoseLibrary.ROOT) else null
-            val p = full ?: talk ?: LivePortrait.load(context, com.mia.ai.ui.avatar.SofiaAvatarSettings.mode(context).photo)
+            val p = full ?: talk ?: com.mia.ai.ui.avatar.SofiaAvatarSettings.mode(context).let { LivePortrait.load(context, it.photo, it.root) }
             post { portrait = p; animator.canBlink = talk == null; invalidate() }
         }
     }

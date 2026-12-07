@@ -46,18 +46,26 @@ import kotlin.random.Random
  * Which live photo shows Sofia: head and shoulders (the default) or full body. Shared by the app and the live
  * wallpaper. [photo] is the folder under assets/portrait/.
  */
-enum class SofiaAvatarMode(val id: String, @androidx.annotation.StringRes val label: Int, val photo: String) {
+enum class SofiaAvatarMode(
+    val id: String,
+    @androidx.annotation.StringRes val label: Int,
+    val photo: String,
+    /** Assets folder that holds the photo's folder. */
+    val root: String = "portrait",
+) {
+    /** The close-up with all 12 real expressions (the same face as the wallpaper and the floating bubble). */
+    CLOSEUP("photo_closeup", com.mia.ai.R.string.avatar_mode_closeup, "talk_1", "wallpaper/poses"),
     PORTRAIT("photo", com.mia.ai.R.string.avatar_mode_portrait, "portrait"),
     FULL("photo_full", com.mia.ai.R.string.avatar_mode_full, "full");
 
     companion object {
-        fun fromId(id: String?): SofiaAvatarMode = entries.firstOrNull { it.id == id } ?: PORTRAIT
+        fun fromId(id: String?): SofiaAvatarMode = entries.firstOrNull { it.id == id } ?: CLOSEUP
     }
 }
 
 object SofiaAvatarSettings {
     private const val PREFS = "sofia_wardrobe"
-    private const val KEY = "avatar_mode"
+    private const val KEY = "avatar_mode_v2"   // v2: the close-up became the default
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -96,7 +104,22 @@ fun SofiaAvatar(
         val stop = SofiaAvatarSettings.observe(context) { mode = it }
         onDispose { stop() }
     }
-    SofiaLivePortraitView(mode.photo, speaking, lipSync, onTap, modifier, mood, listening, thinking)
+    SofiaLivePortraitView(mode.photo, speaking, lipSync, onTap, modifier, mood, listening, thinking, mode.root)
+}
+
+/** Sofia's face in a small circle (chat header): the chosen photo, still, with a soft smile. */
+@Composable
+fun SofiaFaceIcon(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val mode = remember { SofiaAvatarSettings.mode(context) }
+    val portrait by produceState<LivePortrait?>(null, context, mode) {
+        value = withContext(Dispatchers.IO) { LivePortrait.load(context, mode.photo, mode.root) }
+    }
+    val frame = remember { PortraitFrame().apply { smile = 0.4f } }
+    val p = portrait
+    if (p != null) Canvas(modifier) {
+        drawIntoCanvas { c -> p.drawFace(c.nativeCanvas, size.minDimension.toInt(), frame, fill = 0.95f) }
+    }
 }
 
 /** One pre-rendered patch (tools/portrait/make_live_portrait.py): a crop with a soft alpha edge. */
@@ -387,10 +410,11 @@ fun SofiaLivePortraitView(
     mood: Mood = Mood.NEUTRAL,
     listening: Boolean = false,
     thinking: Boolean = false,
+    root: String = "portrait",
 ) {
     val context = LocalContext.current
-    val portrait by produceState<LivePortrait?>(null, context, photo) {
-        value = withContext(Dispatchers.IO) { LivePortrait.load(context, photo) }
+    val portrait by produceState<LivePortrait?>(null, context, photo, root) {
+        value = withContext(Dispatchers.IO) { LivePortrait.load(context, photo, root) }
     }
     // Capture the loaded value: reading the state inside onDispose would free the *new* photo (crash).
     val loaded = portrait

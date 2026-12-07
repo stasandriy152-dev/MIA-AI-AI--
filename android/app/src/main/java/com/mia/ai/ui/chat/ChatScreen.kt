@@ -134,6 +134,8 @@ fun ChatScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(stringResource(R.string.mia_name).take(1), color = Color.White, style = MaterialTheme.typography.titleMedium)
+                // her face over the letter (the letter stays while the photo loads)
+                com.mia.ai.ui.avatar.SofiaFaceIcon(Modifier.fillMaxSize().clip(CircleShape))
             }
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                 Text(stringResource(R.string.mia_name), style = MaterialTheme.typography.titleMedium, color = p.textPrimary)

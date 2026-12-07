@@ -44,7 +44,7 @@ class SofiaWallpaperService : WallpaperService() {
 
     override fun onCreateEngine(): WallpaperService.Engine {
         val poses = PoseLibrary.load(this)
-        return if (poses.isNotEmpty()) PoseEngine(poses) else PortraitEngine(SofiaAvatarSettings.mode(this).photo)
+        return if (poses.isNotEmpty()) PoseEngine(poses) else PortraitEngine(SofiaAvatarSettings.mode(this).let { if (it.root == "portrait") it.photo else "portrait" })
     }
 
     /**

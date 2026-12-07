@@ -358,4 +358,5 @@
     <string name="bubble_hint">Her live face in a small circle over any app. Tap to talk (tap again to stop), double tap to open Sofia, hold to hide, drag to move. Needs \"Phone control\".</string>
     <string name="bubble_needs_control">Turn on \"Phone control\" above and Sofia will appear over apps.</string>
     <string name="bubble_hidden">Sofia is hidden. Bring her back: Settings → \"Sofia over all apps\".</string>
+    <string name="avatar_mode_closeup">Close-up (12 expressions)</string>
 </resources>
