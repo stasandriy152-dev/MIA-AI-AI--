@@ -543,16 +543,16 @@ class WakeWordService : Service() {
         }
 
         /**
-         * The phrase is just "<name> <command>" (at most one more word, e.g. "Соню, будь ласка, закрий"): the
-         * command word directly follows a form of her name and the phrase is short.
+         * The phrase is just "<name> <command>" ("Соню, закрий", "Соню, на головний екран", "Соня, зайди на робочий
+         * стіл"): a command word among the first three words after her name, and nothing long around it.
          */
         fun commandRightAfterName(voskJson: String): Boolean {
             val text = Regex("\"(?:text|partial)\"\\s*:\\s*\"([^\"]*)\"").find(voskJson)?.groupValues?.get(1) ?: return false
             val words = text.lowercase().split(Regex("[^\\p{L}-]+")).filter { it.isNotEmpty() && it != "[unk]" && it != "unk" }
             val name = words.indexOfFirst { isWakeWord("{\"text\" : \"$it\"}") }
-            if (name < 0 || words.size > name + 4) return false
+            if (name < 0 || words.size > name + 5) return false
             val cmds = HOME_WORDS + BACK_WORDS + ACCEPT_WORDS + DELIVERED_WORDS
-            return words.drop(name + 1).take(2).any { it in cmds }
+            return words.drop(name + 1).take(3).any { it in cmds }
         }
 
         /** "соню закрий" → HOME, "софіє назад" → BACK, anything else → null (a voice call). */

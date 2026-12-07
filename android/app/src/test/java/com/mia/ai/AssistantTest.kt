@@ -101,4 +101,23 @@ class AssistantTest {
         assertTrue(ContactMatcher.score("Ірині", "Ірина") >= 70)
         assertFalse(ContactMatcher.score("тато", "Мама") >= 50)
     }
+
+    @Test fun courierQuickCommands() {
+        assertEquals(WakeWordService.QuickCommand.ACCEPT, WakeWordService.quickCommand("""{"text" : "соню бери"}"""))
+        assertEquals(WakeWordService.QuickCommand.ACCEPT, WakeWordService.quickCommand("""{"text" : "соня прийми"}"""))
+        assertEquals(WakeWordService.QuickCommand.DELIVERED, WakeWordService.quickCommand("""{"text" : "соню доставлено"}"""))
+    }
+
+    @Test fun phoneActionsOnlyRightAfterTheName() {
+        assertTrue(WakeWordService.commandRightAfterName("""{"text" : "соню закрий"}"""))
+        assertTrue(WakeWordService.commandRightAfterName("""{"text" : "сонь вийди з телеграму"}"""))
+        assertTrue(WakeWordService.commandRightAfterName("""{"text" : "соню на головний екран"}"""))
+        assertTrue(WakeWordService.commandRightAfterName("""{"text" : "соня зайди на робочий стіл"}"""))
+        assertTrue(WakeWordService.commandRightAfterName("""{"text" : "соню бери"}"""))
+        assertTrue(WakeWordService.commandRightAfterName("""{"text" : "[unk] соню закрий"}"""))
+        // A stray word in a long phrase, or no name before it: a voice call, not "home".
+        assertFalse(WakeWordService.commandRightAfterName("""{"text" : "закрий соню"}"""))
+        assertFalse(WakeWordService.commandRightAfterName("""{"text" : "соню я тобі хотів сказати що там на екран"}"""))
+        assertFalse(WakeWordService.commandRightAfterName("""{"text" : "екран стіл"}"""))
+    }
 }

@@ -11,7 +11,6 @@ import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
-import com.mia.ai.phone.AppMatcher
 import com.mia.ai.phone.SofiaAccessibilityService
 import kotlinx.coroutines.delay
 import org.json.JSONObject
@@ -35,7 +34,7 @@ object CourierControl {
     enum class Action(val id: String, val uk: String, val words: List<String>) {
         ACCEPT("accept", "прийняти", listOf(
             "прийняти", "прийняти замовлення", "прийняти доставку", "взяти", "взяти замовлення", "беру", "прийміть",
-            "accept", "accept order", "accept delivery", "accept offer", "take order",
+            "accept", "accept order", "accept delivery", "accept offer", "take order", "swipe to accept", "slide to accept",
             "принять", "принять заказ", "взять заказ", "взять", "беру заказ",
         )),
         DECLINE("decline", "відхилити", listOf(
@@ -54,7 +53,7 @@ object CourierControl {
         )),
         DELIVERED("delivered", "доставлено", listOf(
             "доставлено", "доставив", "доставила", "замовлення доставлено", "завершити", "завершити доставку", "передав",
-            "delivered", "complete", "complete delivery", "finish", "finish delivery", "order delivered", "mark as delivered",
+            "delivered", "complete", "complete delivery", "swipe to complete", "slide to complete", "swipe to deliver", "finish", "finish delivery", "order delivered", "mark as delivered",
             "доставлен", "доставил", "заказ доставлен", "завершить", "завершить доставку",
         )),
         NAVIGATE("navigate", "маршрут", listOf(
@@ -198,14 +197,27 @@ object CourierControl {
         for (i in 0 until n.childCount) collect(n.getChild(i), out, depth + 1)
     }
 
-    fun norm(s: String): String = AppMatcher.normalize(
-        s.lowercase().replace('ё', 'е').replace('’', '\'').replace('ʼ', '\'').replace(Regex("[^\\p{L}\\p{N}' ]+"), " "),
-    ).replace(Regex("\\s+"), " ").trim()
+    /** Lower case, no accents or punctuation, single spaces: "  Прийняти! " → "прииняти" (й loses its mark on both sides). */
+    fun norm(s: String): String =
+        java.text.Normalizer.normalize(s.lowercase().replace('ё', 'е'), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}"), "")
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .trim()
 
-    /** How well a label matches the action's words: 0 = no. Long texts (descriptions) only match exactly. */
+    /** How well a label matches the action's words, 0 = no; a real button gets a bonus, plain text half. */
     private fun score(item: Item, words: List<String>): Int {
-        // "Прийняти 0:15" (a countdown) counts as "прийняти".
-        val t = item.norm.split(' ').filter { tok -> tok.any { !it.isDigit() } }.joinToString(" ")
+        val best = labelScore(item.text, words)
+        if (best == 0) return 0
+        // Plain text (a status line, a title) is a weak match: a real button wins.
+        return if (item.clickable || item.slider || clickableParent(item.node) != null) best + 10 else best / 2
+    }
+
+    /** The label without numbers: "Прийняти 0:15" (a countdown) is the same button as "Прийняти 0:12". */
+    internal fun key(label: String) = norm(label).split(' ').filter { tok -> tok.any { !it.isDigit() } }.joinToString(" ")
+
+    /** 100 = the label is exactly one of [words], 70 = starts/ends with one, 50 = contains one; long texts only match exactly. */
+    internal fun labelScore(label: String, words: List<String>): Int {
+        val t = key(label)
         if (t.isEmpty()) return 0
         var best = 0
         for (w in words) {
@@ -221,9 +233,6 @@ object CourierControl {
             }
             if (s > best) best = s
         }
-        if (best == 0) return 0
-        // Plain text (a status line, a title) is a weak match: a real button wins.
-        best = if (item.clickable || clickableParent(item.node) != null || item.slider) best + 10 else best / 2
         return best
     }
 
@@ -241,8 +250,8 @@ object CourierControl {
     /** The button the user taught her for [action], if it is on the screen. */
     private fun findLearned(c: Context, screen: Screen, action: Action): Item? {
         val l = learned(c, screen.pkg, action) ?: return null
-        return screen.items.firstOrNull { l.viewId != null && it.viewId == l.viewId && (l.text.isEmpty() || it.norm == norm(l.text)) }
-            ?: screen.items.firstOrNull { l.text.isNotEmpty() && it.norm == norm(l.text) }
+        return screen.items.firstOrNull { l.viewId != null && it.viewId == l.viewId && (l.text.isEmpty() || key(it.text) == key(l.text)) }
+            ?: screen.items.firstOrNull { l.text.isNotEmpty() && key(it.text) == key(l.text) }
             ?: screen.items.firstOrNull { l.viewId != null && it.viewId == l.viewId }
     }
 
@@ -338,7 +347,7 @@ object CourierControl {
         val item = screen.items.map { it to score(it, listOf(words)) }.filter { it.second > 0 }.maxByOrNull { it.second }?.first
             ?: screen.items.filter { it.norm.isNotEmpty() && norm(words) in it.norm && it.norm.length <= 40 }.minByOrNull { it.norm.length }
             ?: return "No «$words» on the screen. Visible buttons: ${buttons(screen).take(15).joinToString(", ") { "«$it»" }}."
-        if (isCourierPackage(c, screen.pkg) && Action.ACCEPT.words.any { norm(it) == item.norm })
+        if (isCourierPackage(c, screen.pkg) && labelScore(item.text, Action.ACCEPT.words) >= 70)
             lastOffer?.let { if (it.pkg == screen.pkg) countAccepted(c, it) }
         return if (press(s, item, swipe = false)) "Pressed «${item.text}»." else "The phone refused to press «${item.text}»."
     }
@@ -451,8 +460,8 @@ object CourierControl {
                 if (teaching != null) onUserTouched(s, e)
                 // The user pressed "Прийняти" themselves: count it for today's earnings too.
                 else if (e.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED && isCourierPackage(s, pkg)) {
-                    val t = norm((e.source?.text ?: e.text.joinToString(" ")).toString())
-                    if (t.isNotEmpty() && Action.ACCEPT.words.any { norm(it) == t }) lastOffer?.let { if (it.pkg == pkg) countAccepted(s, it) }
+                    val t = (e.source?.text ?: e.text.joinToString(" ")).toString()
+                    if (labelScore(t, Action.ACCEPT.words) >= 70) lastOffer?.let { if (it.pkg == pkg) countAccepted(s, it) }
                 }
                 return
             }
@@ -512,7 +521,7 @@ object CourierControl {
         val sms = pkg in SMS_APPS && COURIER_WORDS.any { it in low }
         if (!courier && !sms) return
         // Only orders, not "you're online" / promos: an order word, an amount, or an "accept" button on it.
-        val hasAccept = n.actions?.any { a -> score(Item0(a.title?.toString().orEmpty()), Action.ACCEPT.words) >= 50 } == true
+        val hasAccept = n.actions?.any { a -> labelScore(a.title?.toString().orEmpty(), Action.ACCEPT.words) >= 50 } == true
         if (!hasAccept && MONEY.find(text) == null && ORDER_WORDS.none { it in low }) return
         if (courier) notified = Notified(pkg, n, SystemClock.elapsedRealtime())
         if (!announceOrders(s)) return
@@ -529,14 +538,10 @@ object CourierControl {
         say(s, "$app: $spoken." + if (courier) " Скажи «Соню, бери», щоб прийняти." else "")
     }
 
-    /** A bare label for scoring a notification button's title. */
-    private fun Item0(text: String) = Item(DUMMY_NODE, text, norm(text), null, Rect(0, 0, 1, 1), clickable = true, slider = false)
-    private val DUMMY_NODE: AccessibilityNodeInfo by lazy { AccessibilityNodeInfo.obtain() }
-
     /** Accepts from the notification: its own "Прийняти" button, or opens the offer from it. */
     private suspend fun fromNotification(s: AccessibilityService, action: Action): String? {
         val n = recentNotified() ?: return null
-        val button = n.notification.actions?.firstOrNull { a -> score(Item0(a.title?.toString().orEmpty()), action.words) >= 50 }
+        val button = n.notification.actions?.firstOrNull { a -> labelScore(a.title?.toString().orEmpty(), action.words) >= 50 }
         if (button != null && runCatching { button.actionIntent.send() }.isSuccess) {
             if (action == Action.ACCEPT) lastOffer?.let { if (it.pkg == n.pkg) countAccepted(s, it) }
             return "Pressed «${button.title}» in the ${appLabel(s, n.pkg)} notification."
@@ -581,7 +586,11 @@ object CourierControl {
         return null
     }
 
-    private fun summarize(c: Context, pkg: String, texts: List<String>, money: String?): String {
+    private fun summarize(c: Context, pkg: String, texts: List<String>, money: String?): String =
+        describeOffer(appLabel(c, pkg), texts, money)
+
+    /** "Нове замовлення в Glovo. 120 гривень. 3,2 кілометра. Звідки: ... Куди: ..." (pure: unit-tested). */
+    internal fun describeOffer(appName: String, texts: List<String>, money: String? = MONEY.find(texts.joinToString("  "))?.value?.trim()): String {
         val all = texts.joinToString("  ")
         val km = DISTANCE.findAll(all).map { it.value }.distinct().take(2).toList()
         val min = MINUTES.find(all)?.value
@@ -589,7 +598,7 @@ object CourierControl {
         val from = afterLabel(texts, FROM_LABELS) ?: places.getOrNull(0)?.takeIf { places.size >= 2 }
         val to = afterLabel(texts, TO_LABELS)?.takeIf { it != from } ?: places.lastOrNull()?.takeIf { it != from }
         val parts = buildList {
-            add("Нове замовлення в ${appLabel(c, pkg).replace(Regex("(?i)\\s*(couriers?|кур'єр\\w*)"), "")}")
+            add("Нове замовлення в ${appName.replace(Regex("(?i)\\s*(couriers?|кур'єр\\w*)"), "")}")
             money?.let { add(spokenMoney(it)) }
             if (km.isNotEmpty()) add(km.joinToString(", ") { spokenKm(it) })
             min?.let { add(it.replace("хв", "хвилин").replace("min", "хвилин").replace("мин", "хвилин")) }
