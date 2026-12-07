@@ -63,6 +63,8 @@ else
   echo "::warning::bubble window not found in dumpsys"
 fi
 adb exec-out screencap -p > smoke-bubble.png || true
+grep -iE "mia|2032|ACCESSIBILITY_OVERLAY" smoke-windows.txt | head -15 || true
+echo "SCREENSHOT_B64_BEGIN"; base64 -w0 smoke-bubble.png; echo; echo "SCREENSHOT_B64_END"
 adb shell input swipe $BX $BY $(( W / 4 )) $(( H / 3 )) 600 || true   # drag to the left side
 sleep 2
 adb exec-out screencap -p > smoke-bubble-moved.png || true
@@ -77,6 +79,7 @@ adb exec-out screencap -p > smoke-bubble-settings.png || true
 adb shell input tap $(( MG + SZ / 2 )) $(( H / 3 )) || true
 sleep 8
 adb exec-out screencap -p > smoke-bubble-tap.png || true
+echo "SCREENSHOT2_B64_BEGIN"; base64 -w0 smoke-bubble-tap.png; echo; echo "SCREENSHOT2_B64_END"
 adb shell input keyevent KEYCODE_HOME
 sleep 3
 adb shell am start -W -n $PKG/.MainActivity
@@ -97,5 +100,6 @@ fi
 if [ "$fail" = 0 ]; then
   echo "Smoke test passed: updated over the previous APK, opened, wallpaper preview, phone control on, no crash."
   grep -E "CourierControl|Courier|SofiaA11y|WakeWord" "$LOG" | tail -20 || true
+  echo "--- floating Sofia:"; grep -E "SofiaBubble" "$LOG" | tail -20 || true
 fi
 exit $fail

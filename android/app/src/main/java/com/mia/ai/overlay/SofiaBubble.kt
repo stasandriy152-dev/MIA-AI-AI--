@@ -118,6 +118,7 @@ class SofiaBubble(private val service: AccessibilityService) {
         val v = BubbleView(service, this)
         wm.addView(v, lp)
         view = v; params = lp
+        Log.i(TAG, "bubble shown at ${lp.x},${lp.y} size $size")
     }.onFailure { Log.w(TAG, "bubble not shown: ${it.message}"); CrashLog.caught(service, "bubble add", it) }
 
     private fun remove() {
@@ -155,6 +156,7 @@ class SofiaBubble(private val service: AccessibilityService) {
         clamp(lp)
         runCatching { wm.updateViewLayout(v, lp) }
         BubblePrefs.setPosition(service, lp.x, lp.y)
+        Log.i(TAG, "moved to ${lp.x},${lp.y}")
     }
 
     private fun clamp(lp: WindowManager.LayoutParams) {
@@ -167,13 +169,15 @@ class SofiaBubble(private val service: AccessibilityService) {
     fun toggleCall() {
         val c = (service.application as MiaApp).container
         val live = c.live
-        if (live.state.value.inCall) { live.stop(); return }
+        if (live.state.value.inCall) { Log.i(TAG, "tap: end call"); live.stop(); return }
         val mic = ContextCompat.checkSelfPermission(service, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         if (mic && WakeWordService.running) {
             // The listening service holds the microphone in the background: the call takes it over from there,
             // exactly like after "Соню".
+            Log.i(TAG, "tap: call in the background")
             live.start(autoEnd = true)
         } else {
+            Log.i(TAG, "tap: call from the app (mic=$mic, listening=${WakeWordService.running})")
             // No background microphone (listening off or no permission yet): the call runs from the app.
             openApp(startLive = true)
         }
@@ -191,6 +195,7 @@ class SofiaBubble(private val service: AccessibilityService) {
 
     fun hideByUser() {
         BubblePrefs.setEnabled(service, false)
+        Log.i(TAG, "hidden by the user")
         Toast.makeText(service, R.string.bubble_hidden, Toast.LENGTH_LONG).show()
     }
 
