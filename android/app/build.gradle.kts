@@ -99,6 +99,9 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.sceneview)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
     // Android builds of Vosk and JNA come as .aar (the plain JNA jar has no Android native libraries).
     implementation("com.alphacephei:vosk-android:${libs.versions.vosk.get()}@aar")
     implementation("net.java.dev.jna:jna:${libs.versions.jna.get()}@aar")

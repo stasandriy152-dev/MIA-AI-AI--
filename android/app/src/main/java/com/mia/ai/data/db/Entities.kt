@@ -83,7 +83,35 @@ data class ReminderEntity(
     val createdAt: Long = System.currentTimeMillis(),
     val done: Boolean = false,
     val createdByMia: Boolean = false,
+    /** How the reminder repeats: [ReminderRepeat.NONE], DAILY, WEEKLY, MONTHLY or YEARLY (birthdays). */
+    val repeatRule: String = ReminderRepeat.NONE,
 )
+
+object ReminderRepeat {
+    const val NONE = "none"
+    const val DAILY = "daily"
+    const val WEEKLY = "weekly"
+    const val MONTHLY = "monthly"
+    const val YEARLY = "yearly"
+    val all = listOf(NONE, DAILY, WEEKLY, MONTHLY, YEARLY)
+    fun normalize(raw: String?): String = all.firstOrNull { it == raw?.lowercase()?.trim() } ?: NONE
+
+    /** Next time after [from] (epoch ms, local time zone), or null when the reminder doesn't repeat. */
+    fun next(rule: String, from: Long, now: Long = System.currentTimeMillis()): Long? {
+        if (normalize(rule) == NONE) return null
+        val cal = java.util.Calendar.getInstance().apply { timeInMillis = from }
+        var guard = 0
+        do {
+            when (normalize(rule)) {
+                DAILY -> cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
+                WEEKLY -> cal.add(java.util.Calendar.WEEK_OF_YEAR, 1)
+                MONTHLY -> cal.add(java.util.Calendar.MONTH, 1)
+                else -> cal.add(java.util.Calendar.YEAR, 1)
+            }
+        } while (cal.timeInMillis <= now && ++guard < 4000)
+        return cal.timeInMillis
+    }
+}
 
 /** Search hit for the history screen. */
 data class MessageSearchResult(

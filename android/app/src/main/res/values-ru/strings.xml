@@ -250,6 +250,12 @@
     <string name="phone_control_hint">Скажи «открой ютуб», «закрой это», «на главный экран». Найди «Sofia AI» в списке и включи. Если переключатель серый: Настройки телефона → Приложения → Sofia AI → ⋮ → «Разрешить ограниченные настройки». София не читает твой экран.</string>
     <string name="phone_control_service_label">Sofia AI — управление голосом</string>
     <string name="phone_control_service_desc">Позволяет Софии по твоей голосовой просьбе открывать приложения, возвращаться на главный экран, нажимать «Назад» и показывать недавние приложения. София не читает экран и не собирает данные.</string>
+    <string name="wallpaper_label">София</string>
+    <string name="wallpaper_description">3D-София на главном экране: дышит, двигается, здоровается. Коснись — помашет, дважды — голосовой режим.</string>
+    <string name="wallpaper_title">София на главном экране</string>
+    <string name="wallpaper_button">Установить Софию на обои</string>
+    <string name="wallpaper_hint">Живые обои: коснись пустого места, и София помашет, коснись дважды, чтобы поговорить. Когда обоев не видно, они не работают и не тратят батарею.</string>
+    <string name="wallpaper_unavailable">На этом телефоне нельзя открыть выбор живых обоев</string>
     <string name="wake_channel">Слово «София»</string>
     <string name="wake_notification">Скажи «София», и я отвечу</string>
     <string name="wake_turn_off">Выключить</string>
@@ -277,6 +283,14 @@
     <string name="my_voice_record">Записать мой голос</string>
     <string name="my_voice_again">Записать ещё раз</string>
     <string name="my_voice_forget">Выключить</string>
+    <string name="wardrobe_title">Гардероб Софии</string>
+    <string name="wardrobe_hint">Цвет платья меняется и в приложении, и на живых обоях.</string>
+    <string name="outfit_wine">Бордовое</string>
+    <string name="outfit_black">Чёрное</string>
+    <string name="outfit_emerald">Изумрудное</string>
+    <string name="outfit_navy">Синее</string>
+    <string name="outfit_rose">Розовое</string>
+    <string name="outfit_white">Белое</string>
     <string name="wake_notification_asleep">Сплю. Скажи «Соня, проснись», чтобы разбудить</string>
     <string name="wake_up_action">Разбудить</string>
     <string name="wake_alert_channel">София не слышит</string>
@@ -296,4 +310,14 @@
     <string name="hearing_asleep">Сплю: скажи «Соню, прокинься»</string>
     <string name="hearing_no_name">Своего имени здесь не услышала ([unk] значит незнакомое слово)</string>
     <string name="hearing_voice" formatted="true">Сходство голоса %1$d%% (нужно %2$d%%).</string>
+    <string name="camera_on">Показать Софии камеру</string>
+    <string name="camera_off">Выключить камеру</string>
+    <string name="camera_permission_denied">Без доступа к камере София не видит</string>
+    <string name="messages_access">Сообщения</string>
+    <string name="messages_access_on">Доступ к уведомлениям включён</string>
+    <string name="messages_access_off">Доступ к уведомлениям выключен</string>
+    <string name="messages_access_button">Разрешить доступ к уведомлениям</string>
+    <string name="messages_access_hint">Скажи «Соня, что мне писали?» — она прочитает сообщения из Телеграма, Вайбера, СМС и поможет ответить (перед отправкой переспросит). Найди «Sofia AI» в списке и включи.</string>
+    <string name="announce_messages">Читать новые сообщения вслух</string>
+    <string name="announce_messages_hint">Когда приходит сообщение, София говорит, кто и что написал (не в беззвучном режиме и не во сне).</string>
 </resources>
