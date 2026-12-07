@@ -337,6 +337,7 @@ private fun VoiceSection(vm: SettingsViewModel, s: AppSettings) {
                 SwitchRow(stringResource(R.string.live_economy), s.liveEconomy, stringResource(R.string.live_economy_hint)) { v -> vm.update { it.copy(liveEconomy = v) } }
             }
             PhoneControlRow()
+            CourierRow()
             MessagesRow()
             AssistantRows(vm, s)
         }
@@ -585,6 +586,29 @@ private fun HearingCheckRow() {
         color = if (h.outcome == com.mia.ai.assistant.WakeWordService.Heard.Outcome.HEARD) p.online else if (h.outcome == com.mia.ai.assistant.WakeWordService.Heard.Outcome.NO_NAME) p.textSecondary else MaterialTheme.colorScheme.error,
         style = MaterialTheme.typography.bodyMedium,
     )
+}
+
+/** Courier work in Glovo / Bolt: read new orders aloud, the voice commands, forget taught buttons. */
+@Composable
+private fun CourierRow() {
+    val p = LocalMiaPalette.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var announce by remember { mutableStateOf(com.mia.ai.courier.CourierControl.announceOrders(context)) }
+    var learned by remember { mutableStateOf(com.mia.ai.courier.CourierControl.learnedCount(context)) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.courier_section), color = p.textPrimary)
+        SwitchRow(stringResource(R.string.courier_announce), announce, stringResource(R.string.courier_announce_hint)) { v ->
+            announce = v
+            com.mia.ai.courier.CourierControl.setAnnounceOrders(context, v)
+        }
+        Text(stringResource(R.string.courier_hint), color = p.textSecondary, style = MaterialTheme.typography.bodySmall)
+        if (learned > 0) {
+            Text(stringResource(R.string.courier_learned, learned), color = p.textSecondary, style = MaterialTheme.typography.bodyMedium)
+            OutlinedButton(onClick = { com.mia.ai.courier.CourierControl.forgetLearned(context); learned = 0 }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.courier_forget))
+            }
+        }
+    }
 }
 
 /** Notification access for reading and answering messages, and "read new messages aloud". */

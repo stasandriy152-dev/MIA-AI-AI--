@@ -362,6 +362,12 @@ class WakeWordService : Service() {
             lastTrigger = now
             return
         }
+        if (cmd == QuickCommand.ACCEPT || cmd == QuickCommand.DELIVERED) {
+            cancelPending()
+            lastTrigger = now
+            runCourier(cmd)
+            return
+        }
         if ((cmd == QuickCommand.HOME || cmd == QuickCommand.BACK) && runQuick(cmd)) {
             cancelPending()
             lastTrigger = now
@@ -420,6 +426,26 @@ class WakeWordService : Service() {
         return true
     }
 
+    /**
+     * "Соню, бери" / "Соню, доставлено": presses the button in the courier app (Glovo, Bolt) right away, offline.
+     * Only when the courier app is on the screen; a high tone = done, a low tone + a short phrase = not found.
+     */
+    private fun runCourier(cmd: QuickCommand) {
+        val action = if (cmd == QuickCommand.ACCEPT) com.mia.ai.courier.CourierControl.Action.ACCEPT
+        else com.mia.ai.courier.CourierControl.Action.DELIVERED
+        scope.launch {
+            val r = com.mia.ai.courier.CourierControl.perform(this@WakeWordService, action, openIfHidden = false)
+            Log.i(TAG, "courier quick command $cmd: $r")
+            if (r.startsWith("Pressed")) beep(android.media.ToneGenerator.TONE_PROP_ACK)
+            else {
+                beep(android.media.ToneGenerator.TONE_SUP_ERROR)
+                val say = if (com.mia.ai.phone.SofiaAccessibilityService.instance == null) "Увімкни керування телефоном у налаштуваннях Софії."
+                else "Не бачу кнопки «${action.uk}»."
+                runCatching { (application as MiaApp).container.tts.speak(say) }
+            }
+        }
+    }
+
     private fun beep(tone: Int) = runCatching {
         val g = android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 60)
         g.startTone(tone, 200)
@@ -446,7 +472,7 @@ class WakeWordService : Service() {
     }
 
     /** What a quick command said after the name does. */
-    enum class QuickCommand { HOME, BACK, SLEEP, WAKE }
+    enum class QuickCommand { HOME, BACK, SLEEP, WAKE, ACCEPT, DELIVERED }
 
     companion object {
         private const val TAG = "WakeWord"
@@ -478,6 +504,9 @@ class WakeWordService : Service() {
             "закрой", "выйди", "выйти", "домой", "главный",
         )
         private val BACK_WORDS = listOf("назад")
+        /** Courier: "Соню, бери" → accept the order, "Соню, доставлено" → delivered (in Glovo / Bolt). */
+        private val ACCEPT_WORDS = listOf("бери", "беру", "візьми", "прийми", "приймай", "бери", "бери-бери", "возьми", "прими", "принимай")
+        private val DELIVERED_WORDS = listOf("доставлено", "доставив", "доставила", "доставил", "віддав", "віддала")
         /** "Соню, спи / не слухай / помовч" → sleep mode; "Соню, прокинься / слухай" → back. */
         private val SLEEP_WORDS = listOf("спи", "засинай", "поспи", "відпочинь", "помовч", "замовкни", "мовчи", "відпочивай")
         private val WAKE_WORDS = listOf("прокинься", "прокидайся", "прокинся", "прокидайсь", "вставай", "слухай", "повернись")
@@ -518,6 +547,8 @@ class WakeWordService : Service() {
             return when {
                 notListen || words.any { it in SLEEP_WORDS } -> QuickCommand.SLEEP
                 words.any { it in WAKE_WORDS } -> QuickCommand.WAKE
+                words.any { it in ACCEPT_WORDS } -> QuickCommand.ACCEPT
+                words.any { it in DELIVERED_WORDS } -> QuickCommand.DELIVERED
                 words.any { it in HOME_WORDS } -> QuickCommand.HOME
                 words.any { it in BACK_WORDS } -> QuickCommand.BACK
                 else -> null
@@ -529,7 +560,7 @@ class WakeWordService : Service() {
             if (vocabulary == null) return null
             val known = WAKE_FORMS.filter { it in vocabulary }.distinct()
             if (known.isEmpty()) return null
-            val commands = (HOME_WORDS + BACK_WORDS + SLEEP_WORDS + WAKE_WORDS + "не").filter { it in vocabulary }
+            val commands = (HOME_WORDS + BACK_WORDS + SLEEP_WORDS + WAKE_WORDS + ACCEPT_WORDS + DELIVERED_WORDS + "не").distinct().filter { it in vocabulary }
             return (known + commands + "[unk]").joinToString(",", "[", "]") { "\"$it\"" }
         }
 

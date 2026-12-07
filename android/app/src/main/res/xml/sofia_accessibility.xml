@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Sofia only performs global actions (home, back, recents) and opens apps on voice request.
-     She does not read the screen: no window content, no key events. -->
+<!-- Sofia performs global actions (home, back, recents), opens apps and, on the user's voice command, finds and
+     presses buttons in apps (courier apps: accept / delivered / navigation...). She reads screen text only to find
+     those buttons and to read a new order offer aloud; nothing is stored or sent anywhere except what the user asks
+     her about in a voice call. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewClicked|typeViewLongClicked|typeViewScrolled|typeViewSelected"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:canRetrieveWindowContent="false"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows|flagReportViewIds"
+    android:canRetrieveWindowContent="true"
+    android:canPerformGestures="true"
     android:description="@string/phone_control_service_desc"
-    android:notificationTimeout="1000" />
+    android:notificationTimeout="300" />

@@ -5,8 +5,9 @@ import android.view.accessibility.AccessibilityEvent
 
 /**
  * Optional "phone control" for Sofia, turned on by the user in Android's Accessibility settings.
- * Used only to go home / back / show recent apps and to open apps while Sofia runs in the background.
- * It does not read what is on the screen.
+ * Goes home / back / shows recent apps and opens apps while Sofia runs in the background, and — for courier
+ * apps (Glovo, Bolt) — finds and presses buttons on the user's voice command and reads new order offers aloud
+ * ([com.mia.ai.courier.CourierControl]). Screen text is only looked at on the phone, never stored.
  */
 class SofiaAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
@@ -16,7 +17,11 @@ class SofiaAccessibilityService : AccessibilityService() {
         com.mia.ai.assistant.WakeWordService.startIfEnabled(this)
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        event ?: return
+        runCatching { com.mia.ai.courier.CourierControl.onEvent(this, event) }
+            .onFailure { android.util.Log.w("SofiaA11y", "event failed", it) }
+    }
     override fun onInterrupt() {}
 
     override fun onDestroy() {
