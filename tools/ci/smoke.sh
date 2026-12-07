@@ -47,6 +47,36 @@ adb shell am start -W -a android.settings.SETTINGS || true
 sleep 5
 adb shell input swipe 500 1500 500 500 300 || true
 sleep 3
+end
+
+step "Floating Sofia over another app: shown, tap, drag"
+# default place: right edge, 55% of the height, 72 dp
+read W H < <(adb shell wm size | tail -1 | sed 's/.*: //; s/x/ /' | tr -d '\r')
+DPI=$(adb shell wm density | tail -1 | sed 's/.*: //' | tr -d '\r')
+SZ=$(( 72 * DPI / 160 )); MG=$(( 8 * DPI / 160 ))
+BX=$(( W - MG - SZ / 2 )); BY=$(( H * 55 / 100 + SZ / 2 ))
+echo "screen ${W}x${H} @${DPI}dpi, bubble at $BX,$BY"
+adb shell dumpsys window windows > smoke-windows.txt || true
+if grep -q "SofiaBubble\|com.mia.ai" smoke-windows.txt && grep -qi "ACCESSIBILITY_OVERLAY\|ty=2032\|type=2032" smoke-windows.txt; then
+  echo "bubble window found"
+else
+  echo "::warning::bubble window not found in dumpsys"
+fi
+adb exec-out screencap -p > smoke-bubble.png || true
+adb shell input swipe $BX $BY $(( W / 4 )) $(( H / 3 )) 600 || true   # drag to the left side
+sleep 2
+adb exec-out screencap -p > smoke-bubble-moved.png || true
+adb shell input swipe $BX $BY $BX $BY 10 || true
+sleep 1
+adb shell input keyevent KEYCODE_HOME
+sleep 2
+adb shell am start -W -a android.settings.SETTINGS || true
+sleep 3
+adb exec-out screencap -p > smoke-bubble-settings.png || true
+# tap the bubble where it settled (left edge, a third of the height): starts a call / opens Sofia
+adb shell input tap $(( MG + SZ / 2 )) $(( H / 3 )) || true
+sleep 8
+adb exec-out screencap -p > smoke-bubble-tap.png || true
 adb shell input keyevent KEYCODE_HOME
 sleep 3
 adb shell am start -W -n $PKG/.MainActivity

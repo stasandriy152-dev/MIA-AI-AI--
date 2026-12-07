@@ -158,8 +158,25 @@ class LivePortrait private constructor(
     }
 
     fun draw(canvas: Canvas, width: Int, height: Int, f: PortraitFrame, alpha: Int = 255, zoom: Float = 1f, shiftY: Float = 0f) {
-        val bh = base.height.toFloat()
         val (scale, left, top) = layout(width, height, f, zoom, shiftY)
+        drawAt(canvas, scale, left, top, f, alpha)
+    }
+
+    /**
+     * Her face filling a [size]x[size] square (the floating bubble): the face box is centred and [fill] times
+     * as wide as the square. Without a face box the upper middle of the photo is used.
+     */
+    fun drawFace(canvas: Canvas, size: Int, f: PortraitFrame, fill: Float = 1.05f, alpha: Int = 255) {
+        val box = face ?: floatArrayOf(base.width * 0.2f, 0f, base.width * 0.8f, base.height * 0.35f)
+        val fw = (box[2] - box[0]).coerceAtLeast(1f)
+        val scale = size * fill / fw
+        val cx = (box[0] + box[2]) / 2f
+        val cy = box[1] + (box[3] - box[1]) * 0.55f
+        drawAt(canvas, scale, size / 2f - cx * scale, size / 2f - cy * scale, f, alpha)
+    }
+
+    private fun drawAt(canvas: Canvas, scale: Float, left: Float, top: Float, f: PortraitFrame, alpha: Int) {
+        val bh = base.height.toFloat()
         paint.alpha = alpha.coerceIn(0, 255)
 
         canvas.save()

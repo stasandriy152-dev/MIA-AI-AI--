@@ -354,4 +354,8 @@
     <string name="wp_crash_title">Последний сбой приложения</string>
     <string name="wp_crash_share">Отправить</string>
     <string name="wp_crash_clear">Очистить</string>
+    <string name="bubble_title">София поверх всех приложений</string>
+    <string name="bubble_hint">Её живое лицо в кружке над любым приложением. Нажми — поговорить (ещё раз — завершить), дважды — открыть Софию, удерживай — спрятать, тяни — переместить. Нужно «Управление телефоном».</string>
+    <string name="bubble_needs_control">Включи «Управление телефоном» выше, и София появится поверх приложений.</string>
+    <string name="bubble_hidden">София спрятана. Вернуть: Настройки → «София поверх всех приложений».</string>
 </resources>

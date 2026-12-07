@@ -88,5 +88,8 @@ jobs:
         if: always()
         with:
           name: smoke-logcat
-          path: smoke-logcat.txt
+          path: |
+            smoke-logcat.txt
+            smoke-*.png
+            smoke-windows.txt
           if-no-files-found: ignore

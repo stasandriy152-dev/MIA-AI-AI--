@@ -13,6 +13,9 @@ class SofiaAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        // Sofia always on: her floating face over every app (if not switched off in Settings).
+        if (bubble == null) bubble = runCatching { com.mia.ai.overlay.SofiaBubble(this).also { it.start() } }
+            .onFailure { android.util.Log.w("SofiaA11y", "bubble failed", it) }.getOrNull()
         // Android brings phone control back after it closed Sofia or after a restart: bring her ears back too.
         com.mia.ai.assistant.WakeWordService.startIfEnabled(this)
     }
@@ -24,12 +27,16 @@ class SofiaAccessibilityService : AccessibilityService() {
     }
     override fun onInterrupt() {}
 
+    private var bubble: com.mia.ai.overlay.SofiaBubble? = null
+
     override fun onDestroy() {
+        bubble?.stop(); bubble = null
         if (instance === this) instance = null
         super.onDestroy()
     }
 
     override fun onUnbind(intent: android.content.Intent?): Boolean {
+        bubble?.stop(); bubble = null
         if (instance === this) instance = null
         return super.onUnbind(intent)
     }

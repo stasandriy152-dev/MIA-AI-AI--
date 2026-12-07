@@ -337,6 +337,7 @@ private fun VoiceSection(vm: SettingsViewModel, s: AppSettings) {
                 SwitchRow(stringResource(R.string.live_economy), s.liveEconomy, stringResource(R.string.live_economy_hint)) { v -> vm.update { it.copy(liveEconomy = v) } }
             }
             PhoneControlRow()
+            BubbleRow()
             CourierRow()
             MessagesRow()
             AssistantRows(vm, s)
@@ -578,6 +579,22 @@ private fun PhoneControlRow() {
             }
         }
         Text(stringResource(R.string.phone_control_hint), color = p.textSecondary, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** Sofia always on: her floating face over every app (shown by phone control). */
+@Composable
+private fun BubbleRow() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var on by remember { mutableStateOf(com.mia.ai.overlay.BubblePrefs.enabled(context)) }
+    val control = com.mia.ai.phone.SofiaAccessibilityService.isEnabled
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SwitchRow(stringResource(R.string.bubble_title), on, stringResource(R.string.bubble_hint)) { v ->
+            on = v
+            com.mia.ai.overlay.BubblePrefs.setEnabled(context, v)
+            if (v && !control) com.mia.ai.phone.PhoneActions.openAccessibilitySettings(context)
+        }
+        if (on && !control) Text(stringResource(R.string.bubble_needs_control), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     }
 }
 
