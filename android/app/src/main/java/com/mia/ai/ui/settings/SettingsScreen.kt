@@ -519,6 +519,34 @@ private fun PhoneControlRow() {
     }
 }
 
+/** Hearing check: shows what the wake word listener heard last and whether it answered, live. */
+@Composable
+private fun HearingCheckRow() {
+    val p = LocalMiaPalette.current
+    val heard by com.mia.ai.assistant.WakeWordService.heard.collectAsStateWithLifecycle()
+    Text(stringResource(R.string.hearing_check), color = p.textPrimary)
+    Text(stringResource(R.string.hearing_check_hint), color = p.textSecondary, style = MaterialTheme.typography.bodySmall)
+    val h = heard
+    if (h == null) {
+        Text(stringResource(R.string.hearing_nothing), color = p.textSecondary, style = MaterialTheme.typography.bodyMedium)
+        return
+    }
+    Text("«${h.text}»", color = p.textPrimary, style = MaterialTheme.typography.titleMedium)
+    val verdict = when (h.outcome) {
+        com.mia.ai.assistant.WakeWordService.Heard.Outcome.HEARD -> stringResource(R.string.hearing_ok)
+        com.mia.ai.assistant.WakeWordService.Heard.Outcome.OTHER_VOICE -> stringResource(R.string.hearing_other_voice)
+        com.mia.ai.assistant.WakeWordService.Heard.Outcome.ASLEEP -> stringResource(R.string.hearing_asleep)
+        com.mia.ai.assistant.WakeWordService.Heard.Outcome.NO_NAME -> stringResource(R.string.hearing_no_name)
+    }
+    val voice = if (h.similarity != null && h.threshold != null)
+        " " + stringResource(R.string.hearing_voice, (h.similarity * 100).toInt(), (h.threshold * 100).toInt()) else ""
+    Text(
+        verdict + voice,
+        color = if (h.outcome == com.mia.ai.assistant.WakeWordService.Heard.Outcome.HEARD) p.online else if (h.outcome == com.mia.ai.assistant.WakeWordService.Heard.Outcome.NO_NAME) p.textSecondary else MaterialTheme.colorScheme.error,
+        style = MaterialTheme.typography.bodyMedium,
+    )
+}
+
 /** "Only my voice": record the owner's voiceprint for the wake word, or forget it. */
 @Composable
 private fun MyVoiceRows(vm: SettingsViewModel) {
@@ -579,6 +607,7 @@ private fun AssistantRows(vm: SettingsViewModel, s: AppSettings) {
             else Text(stringResource(R.string.wake_downloading, (d * 100).toInt()), color = p.accentSoft, style = MaterialTheme.typography.bodySmall)
         }
         if (s.wakeWord) MyVoiceRows(vm)
+        if (s.wakeWord) HearingCheckRow()
 
         Text(stringResource(R.string.assistant_default), color = p.textPrimary)
         Text(stringResource(R.string.assistant_default_hint), color = p.textSecondary, style = MaterialTheme.typography.bodySmall)
