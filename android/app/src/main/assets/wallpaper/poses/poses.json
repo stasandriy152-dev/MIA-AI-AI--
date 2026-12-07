@@ -1,6 +1,14 @@
 {
  "poses": [
   {
+   "id": "talk_1",
+   "group": "talk",
+   "blink": true,
+   "smile": true,
+   "talk": true,
+   "real_mouth": true
+  },
+  {
    "id": "blacksweater",
    "group": "blacksweater",
    "blink": true,
@@ -69,7 +77,7 @@
    "blink": false,
    "smile": true,
    "talk": true,
-   "real_mouth": true
+   "real_mouth": false
   },
   {
    "id": "shy",

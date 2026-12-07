@@ -80,7 +80,7 @@ class SofiaWallpaperService : WallpaperService() {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, LivePortrait>?) = size > CACHE
         }
         private val loading = HashSet<String>()
-        private val director = SofiaPoseDirector(poses, startId = "lean_1")
+        private val director = SofiaPoseDirector(poses, startId = if (poses.any { it.id == "talk_1" }) "talk_1" else "lean_1")
         private val animator = PortraitAnimator()
         private val plain = PortraitFrame()
         private var prefs = SofiaWallpaperSettings.load(this@SofiaWallpaperService)

@@ -237,11 +237,12 @@ private class BubbleView(context: Context, private val owner: SofiaBubble) : Vie
     })
 
     init {
-        // The talking pose with real mouth frames (a face close-up) if bundled, otherwise the chosen live photo.
         thread(name = "sofia-bubble-photo") {
-            val talk = LivePortrait.load(context, "reach_talk", PoseLibrary.ROOT)
-            val p = talk ?: LivePortrait.load(context, com.mia.ai.ui.avatar.SofiaAvatarSettings.mode(context).photo)
-            // the talking photos have one eye already narrowed: no blinking there
+            // 1) the full living face (real frames of every expression), 2) the talking close-up (one eye already
+            // narrowed: no blinking there), 3) the live photo chosen in Settings.
+            val full = LivePortrait.load(context, "talk_1", PoseLibrary.ROOT)
+            val talk = if (full == null) LivePortrait.load(context, "reach_talk", PoseLibrary.ROOT) else null
+            val p = full ?: talk ?: LivePortrait.load(context, com.mia.ai.ui.avatar.SofiaAvatarSettings.mode(context).photo)
             post { portrait = p; animator.canBlink = talk == null; invalidate() }
         }
     }

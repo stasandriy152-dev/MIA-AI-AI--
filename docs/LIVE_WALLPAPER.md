@@ -61,3 +61,12 @@ paste the lower face, landmark-morph the in-between openings (no double lips). p
 during a call the director switches to such a pose first (if it is switched on), otherwise any pose that can talk.
 The collage frames are small (~340 px wide), so this pose is a face close-up. A full set of frames (see the list
 given to Стас: idle, blink, wink, 4 mouth shapes, listening, thinking, 2 smiles, surprise) would replace it.
+
+### The full living face (`talk_1`)
+
+Стас's full-size close-up photo is the base; his 12-expression sheet (same picture) gives the expressions:
+`tools/wallpaper/make_face_pose.py` aligns each upscaled tile to the photo, matches its colour on the face skin and
+pastes only one area: eyes (each eye on its own, so the glasses rims stay the photo's) for blink / wink / thinking,
+mouth + chin (aligned again on the points around the mouth) for 6 lip levels with morphed in-betweens, eyes + mouth
+for the wide smile and the surprised face. PortraitFrame has `think` (eyes up while thinking) and `surprise`
+(2.5 s after the mood turns surprised). It is the start pose, the pose she talks in, and the floating bubble's face.

@@ -111,6 +111,8 @@ class PortraitFrame {
     var swayDeg = 0f     // head/body sway around the neck
     var breath = 0f      // -1..1, a tiny scale pulse
     var parallax = 0f    // -1..1, horizontal shift (wallpaper pages)
+    var think = 0f       // 0 .. 1 eyes up (thinking), on photos that have it
+    var surprise = 0f    // 0 .. 1 surprised face, on photos that have it
 }
 
 /**
@@ -130,6 +132,9 @@ class LivePortrait private constructor(
     private val focusAt: Float,
     /** Where a tap counts as "on her face", in photo pixels (left, top, right, bottom); null if unknown. */
     val face: FloatArray? = null,
+    /** Real frames (tools/wallpaper/make_face_pose.py): eyes up while thinking, the whole face surprised. */
+    private val think: List<PortraitPatch> = emptyList(),
+    private val surprise: List<PortraitPatch> = emptyList(),
 ) {
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
 
@@ -187,16 +192,22 @@ class LivePortrait private constructor(
         canvas.rotate(f.swayDeg, pivotX, pivotY)
         canvas.drawBitmap(base, 0f, 0f, paint)
         val mi = (f.mouth * mouth.size + 0.35f).toInt().coerceIn(0, mouth.size)
+        val surprised = mi == 0 && f.surprise > 0.5f && surprise.isNotEmpty()
         if (mi > 0) mouth[mi - 1].let { canvas.drawBitmap(it.bitmap, it.x, it.y, paint) }
+        else if (surprised) surprise[0].let { canvas.drawBitmap(it.bitmap, it.x, it.y, paint) }
         else {
             val si = (f.smile * smile.size + 0.3f).toInt().coerceIn(0, smile.size)
             if (si > 0) smile[si - 1].let { canvas.drawBitmap(it.bitmap, it.x, it.y, paint) }
         }
-        val bi = lidLevel(f.blink).coerceAtMost(blink.size)
-        if (bi > 0) blink[bi - 1].let { canvas.drawBitmap(it.bitmap, it.x, it.y, paint) }
-        else {
+        // the surprised face has its own (wide open) eyes
+        if (!surprised) {
+            val bi = lidLevel(f.blink).coerceAtMost(blink.size)
             val wi = lidLevel(f.wink).coerceAtMost(wink.size)
-            if (wi > 0) wink[wi - 1].let { canvas.drawBitmap(it.bitmap, it.x, it.y, paint) }
+            when {
+                bi > 0 -> blink[bi - 1].let { canvas.drawBitmap(it.bitmap, it.x, it.y, paint) }
+                wi > 0 -> wink[wi - 1].let { canvas.drawBitmap(it.bitmap, it.x, it.y, paint) }
+                f.think > 0.5f && think.isNotEmpty() -> think[0].let { canvas.drawBitmap(it.bitmap, it.x, it.y, paint) }
+            }
         }
         canvas.restore()
     }
@@ -250,6 +261,8 @@ class LivePortrait private constructor(
                 focusY = focus.getDouble(1).toFloat(),
                 focusAt = meta.optDouble("focus_at", 0.42).toFloat(),
                 face = faceBox,
+                think = patches("think"),
+                surprise = patches("surprise"),
             )
         }.onFailure { Log.w("SofiaPortrait", "live photo not loaded: ${it.message}") }.getOrNull()
     }
@@ -285,6 +298,8 @@ class PortraitAnimator(seed: Long = System.nanoTime()) {
     private var smile = 0f
     private var winkT = -1f
     private var nextWink = 6f
+    private var lastMood = Mood.NEUTRAL
+    private var surpriseLeft = 0f
 
     fun update(
         rawDt: Float,
@@ -326,8 +341,20 @@ class PortraitAnimator(seed: Long = System.nanoTime()) {
         tilt += tiltVel * dt
         val amp = if (speaking) 0.9f else 0.5f
         frame.swayDeg = intensity * (tilt + amp * (0.6f * sin(t * 0.9f) + 0.4f * sin(t * 0.37f + 1.3f)))
-        // Smile for happy / flirty moods while she is not talking.
-        val smileTarget = if (canSmile && !speaking && (mood == Mood.HAPPY || mood == Mood.FLIRTY)) 1f else 0f
+        // Thinking: eyes up (photos with that frame). Surprised: the surprised face for a moment after the mood comes.
+        val thinkTarget = if (!speaking && (thinking || mood == Mood.THINKING)) 1f else 0f
+        frame.think += (thinkTarget - frame.think) * (1f - exp(-dt * 6f))
+        if (mood == Mood.SURPRISED && lastMood != Mood.SURPRISED) surpriseLeft = 2.5f
+        lastMood = mood
+        surpriseLeft = max(0f, surpriseLeft - dt)
+        frame.surprise = if (surpriseLeft > 0f && !speaking) 1f else 0f
+        // Smile while she is not talking: wide when happy, light when flirty (on photos with two smiles).
+        val smileTarget = when {
+            !canSmile || speaking -> 0f
+            mood == Mood.HAPPY -> 1f
+            mood == Mood.FLIRTY -> 0.55f
+            else -> 0f
+        }
         smile += (smileTarget - smile) * (1f - exp(-dt * 4f))
         frame.smile = smile
         // A wink every ~6-12 s when flirty (not during a blink or while talking).
