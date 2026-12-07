@@ -4,42 +4,42 @@
  "blink": [
   {
    "file": "blink_1.webp",
-   "x": 355,
+   "x": 357,
    "y": 311
   },
   {
    "file": "blink_2.webp",
-   "x": 353,
+   "x": 357,
    "y": 311
   },
   {
    "file": "blink_3.webp",
-   "x": 352,
-   "y": 311
+   "x": 357,
+   "y": 312
   }
  ],
  "wink": [
   {
    "file": "wink_1.webp",
-   "x": 357,
+   "x": 359,
    "y": 312
   },
   {
    "file": "wink_2.webp",
-   "x": 356,
+   "x": 358,
    "y": 311
   },
   {
    "file": "wink_3.webp",
-   "x": 357,
+   "x": 358,
    "y": 311
   }
  ],
  "mouth": [
   {
    "file": "mouth_1.webp",
-   "x": 428,
-   "y": 470
+   "x": 423,
+   "y": 457
   },
   {
    "file": "mouth_2.webp",
@@ -48,49 +48,49 @@
   },
   {
    "file": "mouth_3.webp",
-   "x": 423,
+   "x": 420,
    "y": 453
   },
   {
    "file": "mouth_4.webp",
-   "x": 423,
-   "y": 451
+   "x": 422,
+   "y": 452
   },
   {
    "file": "mouth_5.webp",
-   "x": 423,
-   "y": 451
+   "x": 420,
+   "y": 452
   },
   {
    "file": "mouth_6.webp",
-   "x": 425,
-   "y": 451
+   "x": 420,
+   "y": 452
   }
  ],
  "smile": [
   {
    "file": "smile_1.webp",
-   "x": 422,
-   "y": 452
+   "x": 421,
+   "y": 444
   },
   {
    "file": "smile_2.webp",
-   "x": 352,
+   "x": 353,
    "y": 308
   }
  ],
  "think": [
   {
    "file": "think_1.webp",
-   "x": 336,
-   "y": 295
+   "x": 357,
+   "y": 297
   }
  ],
  "surprise": [
   {
    "file": "surprise_1.webp",
    "x": 354,
-   "y": 309
+   "y": 308
   }
  ],
  "real_mouth": true,

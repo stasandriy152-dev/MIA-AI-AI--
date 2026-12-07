@@ -98,12 +98,18 @@ H, W = base.shape[:2]
 pb = detect(base.astype(np.uint8))
 face_w = float(np.ptp(pb[:468, 0]))
 frames = {1: (base, pb)}
+# All sheet tiles are the same shot: the head has the same size in each. Fitting the scale per tile makes a laughing
+# face (cheeks up, eyes shut) come out ~10% bigger, so: one transform sheet -> photo from the calm tile, and each
+# other tile only shifted onto the calm tile (median of the stable points).
+p1 = detect(cv2.cvtColor(cv2.imread(os.path.join(src, 'up1.png')), cv2.COLOR_BGR2RGB))
+M1, _ = cv2.estimateAffinePartial2D(p1[STABLE], pb[STABLE])
 for n in ((1,) if base_photo else ()) + (2, 3, 4, 5, 6, 9, 10, 11, 12):
     f = os.path.join(src, f'up{n}.png')
     if not os.path.exists(f): continue
     im = cv2.cvtColor(cv2.imread(f), cv2.COLOR_BGR2RGB)
     p = detect(im)
-    M, _ = cv2.estimateAffinePartial2D(p[STABLE], pb[STABLE])
+    shift = np.median(p1[STABLE] - p[STABLE], axis=0)
+    M = M1.copy(); M[:, 2] += M1[:, :2] @ shift
     w = cv2.warpAffine(im, M, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
     pw = (np.c_[p, np.ones(len(p))] @ M.T).astype(np.float32)
     frames[n if not (base_photo and n == 1) else 0] = (w, pw)
@@ -159,7 +165,8 @@ def local(n):
     """Frame n aligned once more on the points around the mouth (the whole-face alignment can be a few px off there)."""
     im, p = frames[n]
     if n == 1: return im, p
-    M, _ = cv2.estimateAffinePartial2D(p[MOUTH_ANCHORS], pb[MOUTH_ANCHORS])
+    # only a shift (a scale fitted on a smiling face would blow the mouth up)
+    M = np.float32([[1, 0, 0], [0, 1, 0]]); M[:, 2] = np.median(pb[MOUTH_ANCHORS] - p[MOUTH_ANCHORS], axis=0)
     return (cv2.warpAffine(im, M, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE),
             (np.c_[p, np.ones(len(p))] @ M.T).astype(np.float32))
 

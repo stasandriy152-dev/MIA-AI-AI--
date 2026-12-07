@@ -323,6 +323,7 @@ class PortraitAnimator(seed: Long = System.nanoTime()) {
     private var nextWink = 6f
     private var lastMood = Mood.NEUTRAL
     private var surpriseLeft = 0f
+    private var laughLeft = 0f
 
     fun update(
         rawDt: Float,
@@ -368,13 +369,16 @@ class PortraitAnimator(seed: Long = System.nanoTime()) {
         val thinkTarget = if (!speaking && (thinking || mood == Mood.THINKING)) 1f else 0f
         frame.think += (thinkTarget - frame.think) * (1f - exp(-dt * 6f))
         if (mood == Mood.SURPRISED && lastMood != Mood.SURPRISED) surpriseLeft = 2.5f
+        // Happy: a big laugh for a moment when the mood comes, then a soft smile (a grin held for long looks unreal).
+        if (mood == Mood.HAPPY && lastMood != Mood.HAPPY) laughLeft = 2.5f
+        laughLeft = max(0f, laughLeft - dt)
         lastMood = mood
         surpriseLeft = max(0f, surpriseLeft - dt)
         frame.surprise = if (surpriseLeft > 0f && !speaking) 1f else 0f
         // Smile while she is not talking: wide when happy, light when flirty (on photos with two smiles).
         val smileTarget = when {
             !canSmile || speaking -> 0f
-            mood == Mood.HAPPY -> 1f
+            mood == Mood.HAPPY -> if (laughLeft > 0f) 1f else 0.55f
             mood == Mood.FLIRTY -> 0.55f
             else -> 0f
         }
