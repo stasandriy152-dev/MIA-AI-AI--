@@ -52,3 +52,12 @@ the wallpaper, so `PoseEngine` follows `AppContainer.live`:
 - Listening (`LISTENING`/`USER_SPEAKING`): head leans in. Thinking/connecting: head tilts the other way.
 - Mood from her reply (`MiaBrain.mood`, set by `VoiceMood`): smile for happy, smile + wink for flirty.
 - A tap during the call: she smiles, no pose change. The frame loop keeps running only while the call is on.
+
+### Real talking frames (`reach_talk`)
+
+`tools/wallpaper/make_talk_pose.py` builds a pose from a collage of real frames that differ by the mouth
+(Стас's 5-frame "reach" collage): cut at the seams, Real-ESRGAN x4, align every frame to the base on the eyes/nose,
+paste the lower face, landmark-morph the in-between openings (no double lips). poses.json `real_mouth: true`;
+during a call the director switches to such a pose first (if it is switched on), otherwise any pose that can talk.
+The collage frames are small (~340 px wide), so this pose is a face close-up. A full set of frames (see the list
+given to Стас: idle, blink, wink, 4 mouth shapes, listening, thinking, 2 smiles, surprise) would replace it.

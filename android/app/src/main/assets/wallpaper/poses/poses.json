@@ -64,6 +64,14 @@
    "talk": true
   },
   {
+   "id": "reach_talk",
+   "group": "reach",
+   "blink": false,
+   "smile": true,
+   "talk": true,
+   "real_mouth": true
+  },
+  {
    "id": "shy",
    "group": "shy",
    "blink": true,

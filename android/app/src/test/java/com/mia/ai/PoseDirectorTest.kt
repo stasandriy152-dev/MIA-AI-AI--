@@ -146,4 +146,16 @@ class PoseDirectorTest {
         repeat(30 * 60) { d.update(1f / 30f); if (d.view.current != "lean_1" || d.view.next != null) changed = true }
         assertTrue(changed)
     }
+
+    @Test fun conversationPrefersRealTalkingPhotos() {
+        val ps = talkPoses + PoseInfo("reach_talk", "reach", false, true, canTalk = true, realMouth = true)
+        val d = SofiaPoseDirector(ps, Random(5), startId = "lean_1")
+        d.setConversation(true); d.run(3f)
+        assertEquals("reach_talk", d.view.current)
+        // switched off in settings: she stays in a pose that can talk
+        val d2 = SofiaPoseDirector(ps, Random(5), startId = "lean_1")
+        d2.setEnabled(setOf("lean_1", "lean_2", "teddy"))
+        d2.setConversation(true); d2.run(3f)
+        assertEquals("lean_1", d2.view.current)
+    }
 }

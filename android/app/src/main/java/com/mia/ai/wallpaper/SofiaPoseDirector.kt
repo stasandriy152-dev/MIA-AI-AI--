@@ -11,6 +11,8 @@ data class PoseInfo(
     val canSmile: Boolean,
     /** Has lip patches: her lips can move with her voice in this photo. */
     val canTalk: Boolean = false,
+    /** Her lips move with real photos of her talking (not drawn patches): preferred while she talks. */
+    val realMouth: Boolean = false,
 )
 
 /** What the wallpaper should show right now. */
@@ -90,7 +92,11 @@ class SofiaPoseDirector(
             returnTo = null
             pending = null
             val shown = next ?: current
-            if (!shown.canTalk) {
+            // Real talking photos first (if that pose is switched on), then any pose that can talk.
+            val real = enabled.filter { it.canTalk && it.realMouth }
+            if (real.isNotEmpty()) {
+                if (shown !in real) real.randomOrNull(rnd)?.let { request(it, Reason.USER) }
+            } else if (!shown.canTalk) {
                 val talk = enabled.filter { it.canTalk }.ifEmpty { all.filter { it.canTalk } }
                 (talk.filter { it.group == shown.group }.ifEmpty { talk }).randomOrNull(rnd)?.let { request(it, Reason.USER) }
             }
