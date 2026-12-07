@@ -351,4 +351,7 @@
     <string name="crash_title">Чому Софія закривалася</string>
     <string name="crash_copy">Скопіювати</string>
     <string name="crash_clear">Очистити</string>
+    <string name="wp_crash_title">Останній збій програми</string>
+    <string name="wp_crash_share">Надіслати</string>
+    <string name="wp_crash_clear">Очистити</string>
 </resources>

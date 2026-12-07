@@ -351,4 +351,7 @@
     <string name="crash_title">Почему София закрывалась</string>
     <string name="crash_copy">Скопировать</string>
     <string name="crash_clear">Очистить</string>
+    <string name="wp_crash_title">Последний сбой приложения</string>
+    <string name="wp_crash_share">Отправить</string>
+    <string name="wp_crash_clear">Очистить</string>
 </resources>

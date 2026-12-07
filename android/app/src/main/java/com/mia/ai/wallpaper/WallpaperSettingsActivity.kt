@@ -116,6 +116,17 @@ private fun WallpaperSettingsScreen() {
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+        // The last crash of the app (if any): to send to whoever fixes it.
+        var crash by remember { mutableStateOf(com.mia.ai.CrashLog.last(context)) }
+        crash?.let { text ->
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.wp_crash_title), color = p.textPrimary, style = MaterialTheme.typography.titleMedium)
+            Text(text.lineSequence().take(4).joinToString("\n"), color = p.textSecondary, style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { com.mia.ai.CrashLog.share(context, text) }) { Text(stringResource(R.string.wp_crash_share)) }
+                Button(onClick = { com.mia.ai.CrashLog.clear(context); crash = null }) { Text(stringResource(R.string.wp_crash_clear)) }
+            }
+        }
         Spacer(Modifier.height(24.dp))
     }
 }

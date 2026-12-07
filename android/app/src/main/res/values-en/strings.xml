@@ -351,4 +351,7 @@
     <string name="crash_title">Why Sofia closed</string>
     <string name="crash_copy">Copy</string>
     <string name="crash_clear">Clear</string>
+    <string name="wp_crash_title">Last app crash</string>
+    <string name="wp_crash_share">Share</string>
+    <string name="wp_crash_clear">Clear</string>
 </resources>

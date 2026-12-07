@@ -12,6 +12,7 @@ class MiaApp : Application() {
     override fun onCreate() {
         super.onCreate()
         com.mia.ai.diag.CrashLog.install(this)
+        CrashLog.install(this)
         container = AppContainer(this)
         NotificationHelper.createChannels(this)
         // Make sure scheduled initiatives / reminders reflect current settings (KEEP keeps existing timing).

@@ -12,6 +12,7 @@ import android.service.wallpaper.WallpaperService
 import android.util.Log
 import android.view.Choreographer
 import android.view.SurfaceHolder
+import com.mia.ai.CrashLog
 import com.mia.ai.MainActivity
 import com.mia.ai.MiaApp
 import com.mia.ai.ai.Mood
@@ -44,6 +45,17 @@ class SofiaWallpaperService : WallpaperService() {
     override fun onCreateEngine(): WallpaperService.Engine {
         val poses = PoseLibrary.load(this)
         return if (poses.isNotEmpty()) PoseEngine(poses) else PortraitEngine(SofiaAvatarSettings.mode(this).photo)
+    }
+
+    /**
+     * The wallpaper shares the process with the app, the wake word and the voice call: an error in a wallpaper
+     * frame must not take all of that down (and throw the user out of the app). It is logged and the frame skipped.
+     */
+    private fun guard(where: String, block: () -> Unit) {
+        try { block() } catch (e: Exception) {
+            Log.e(TAG, "wallpaper error in $where", e)
+            CrashLog.caught(this, "wallpaper $where", e)
+        }
     }
 
     private fun openVoiceMode() {
@@ -115,8 +127,8 @@ class SofiaWallpaperService : WallpaperService() {
         }
 
         private fun ensureLoaded(id: String) {
-            if (cache.containsKey(id) || !loading.add(id)) return
-            loader.execute {
+            if (destroyed || cache.containsKey(id) || !loading.add(id)) return
+            runCatching { loader.execute {
                 val portrait = LivePortrait.load(this@SofiaWallpaperService, id, PoseLibrary.ROOT)
                 main.post {
                     loading.remove(id)
@@ -124,7 +136,7 @@ class SofiaWallpaperService : WallpaperService() {
                     cache[id] = portrait
                     wake()
                 }
-            }
+            } }.onFailure { loading.remove(id) }
         }
 
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) {
@@ -164,14 +176,14 @@ class SofiaWallpaperService : WallpaperService() {
         }
 
         override fun onCommand(action: String?, x: Int, y: Int, z: Int, extras: Bundle?, resultRequested: Boolean): Bundle? {
-            if (action == WallpaperManager.COMMAND_TAP && !inSystemGestureZone(x, y)) {
+            if (action == WallpaperManager.COMMAND_TAP && !inSystemGestureZone(x, y)) guard("tap") {
                 val second = pendingTap
                 if (second != null) {
                     // Double tap.
                     main.removeCallbacks(second); pendingTap = null
                     if (prefs.doubleTapGreets) { if (director.onDoubleTap()) react() } else openVoiceMode()
                 } else {
-                    val r = Runnable { pendingTap = null; singleTap(x.toFloat(), y.toFloat()) }
+                    val r = Runnable { pendingTap = null; guard("tap") { singleTap(x.toFloat(), y.toFloat()) } }
                     pendingTap = r
                     main.postDelayed(r, DOUBLE_TAP_MS)
                 }
@@ -214,6 +226,14 @@ class SofiaWallpaperService : WallpaperService() {
         }
 
         override fun doFrame(frameTimeNanos: Long) {
+            var ok = false
+            guard("frame") { frame(frameTimeNanos); ok = true }
+            // After an error: try again on the next frame (an error every frame would just keep being logged once a
+            // second at most, the wallpaper still shows the last picture).
+            if (!ok && visible && !destroyed && running) main.postDelayed({ if (running) Choreographer.getInstance().postFrameCallback(this) }, 1000L)
+        }
+
+        private fun frame(frameTimeNanos: Long) {
             if (!visible || destroyed || !running) { running = false; return }
             val now = SystemClock.elapsedRealtime()
             checkPower(now)
@@ -272,6 +292,9 @@ class SofiaWallpaperService : WallpaperService() {
                     val a = v.fade * v.fade * (3f - 2f * v.fade) // smoothstep
                     nxt.draw(c, width, height, plain, (a * 255f).toInt(), prefs.zoom, prefs.shiftY)
                 }
+            } catch (e: Exception) {
+                Log.e(TAG, "wallpaper draw failed", e)
+                CrashLog.caught(this@SofiaWallpaperService, "wallpaper draw", e)
             } finally {
                 runCatching { holder.unlockCanvasAndPost(c) }
             }
@@ -367,6 +390,10 @@ class SofiaWallpaperService : WallpaperService() {
         override fun doFrame(frameTimeNanos: Long) {
             if (!visible || destroyed) return
             Choreographer.getInstance().postFrameCallback(this)
+            guard("frame") { frame(frameTimeNanos) }
+        }
+
+        private fun frame(frameTimeNanos: Long) {
             if (lastFrameNanos != 0L && frameTimeNanos - lastFrameNanos < FRAME_NANOS - 2_000_000L) return
             val dt = if (lastFrameNanos == 0L) 1f / 30f else ((frameTimeNanos - lastFrameNanos) / 1e9f).coerceIn(0f, 0.1f)
             lastFrameNanos = frameTimeNanos
@@ -382,6 +409,9 @@ class SofiaWallpaperService : WallpaperService() {
             try {
                 c.drawColor(android.graphics.Color.BLACK)
                 p.draw(c, width, height, animator.frame)
+            } catch (e: Exception) {
+                Log.e(TAG, "wallpaper draw failed", e)
+                CrashLog.caught(this@SofiaWallpaperService, "wallpaper draw", e)
             } finally {
                 runCatching { holder.unlockCanvasAndPost(c) }
             }
