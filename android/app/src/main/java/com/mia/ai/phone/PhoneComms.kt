@@ -40,7 +40,7 @@ class PhoneComms(private val context: Context, private val launch: (Intent, Stri
             /** "telegram", "Телеграм", "в телеграмі", "вайбер", "ватсап"... → the messenger; "phone"/"sms"/empty → null. */
             fun of(app: String?): Messenger? {
                 val words = com.mia.ai.courier.CourierControl.norm(app.orEmpty()).split(' ').filter { it.isNotEmpty() }
-                fun any(vararg keys: String) = words.any { w -> w == "тг" && "тг" in keys || w == "tg" && "tg" in keys || keys.any { it.length > 2 && w.startsWith(it) } }
+                fun any(vararg keys: String) = words.any { w -> w == "тг" && "тг" in keys || w == "tg" && "tg" in keys || keys.any { it.length > 2 && w.startsWith(com.mia.ai.courier.CourierControl.norm(it)) } }
                 return when {
                     any("telegram", "телеграм", "телег", "тг", "tg") -> TELEGRAM
                     any("viber", "вайбер", "вибер") -> VIBER
@@ -284,8 +284,8 @@ class PhoneComms(private val context: Context, private val launch: (Intent, Stri
             return when {
                 "video" in m -> RowKind.VIDEO
                 "viber_out" in m || "out_call" in m -> RowKind.OTHER // Viber Out: paid calls to phones
-                "call" in m || "voip" in m -> RowKind.CALL
                 "profile" in m || "message" in m || "chat" in m -> RowKind.MESSAGE
+                "call" in m -> RowKind.CALL
                 else -> RowKind.OTHER
             }
         }
