@@ -15,7 +15,7 @@ class PermissionActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val perms = intent.getStringArrayExtra(EXTRA_PERMS).orEmpty()
+        val perms: Array<String> = intent.getStringArrayExtra(EXTRA_PERMS)?.filterNotNull()?.toTypedArray() ?: emptyArray()
         if (savedInstanceState != null) return
         if (perms.isEmpty()) finish() else ask.launch(perms)
     }
