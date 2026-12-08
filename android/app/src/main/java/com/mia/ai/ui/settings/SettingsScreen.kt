@@ -726,9 +726,9 @@ private fun AssistantRows(vm: SettingsViewModel, s: AppSettings) {
     val download by vm.wakeDownload.collectAsStateWithLifecycle()
     fun granted(perm: String) = androidx.core.content.ContextCompat.checkSelfPermission(context, perm) ==
         android.content.pm.PackageManager.PERMISSION_GRANTED
-    var callsAllowed by remember { mutableStateOf(granted(Manifest.permission.CALL_PHONE) && granted(Manifest.permission.READ_CONTACTS)) }
+    var callsAllowed by remember { mutableStateOf(granted(Manifest.permission.CALL_PHONE) && granted(Manifest.permission.READ_CONTACTS) && granted(Manifest.permission.SEND_SMS)) }
     val callPerms = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { res ->
-        callsAllowed = res.values.all { it } || (granted(Manifest.permission.CALL_PHONE) && granted(Manifest.permission.READ_CONTACTS))
+        callsAllowed = res.values.all { it } || (granted(Manifest.permission.CALL_PHONE) && granted(Manifest.permission.READ_CONTACTS) && granted(Manifest.permission.SEND_SMS))
     }
     var pendingWake by remember { mutableStateOf(false) }
     val micPerm = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
@@ -764,7 +764,7 @@ private fun AssistantRows(vm: SettingsViewModel, s: AppSettings) {
             color = if (callsAllowed) p.online else p.textSecondary, style = MaterialTheme.typography.bodySmall,
         )
         if (!callsAllowed) OutlinedButton(
-            onClick = { callPerms.launch(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE)) },
+            onClick = { callPerms.launch(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE, Manifest.permission.SEND_SMS)) },
             modifier = Modifier.fillMaxWidth(),
         ) { Text(stringResource(R.string.calls_permission_button)) }
     }

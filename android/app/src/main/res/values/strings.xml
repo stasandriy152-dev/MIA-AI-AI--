@@ -266,10 +266,10 @@
     <string name="assistant_default">Софія як помічник телефону</string>
     <string name="assistant_default_hint">Обери «Sofia AI» як «Цифровий помічник». Тоді довге натискання кнопки «Додому» (або бічної кнопки) одразу кличе Софію.</string>
     <string name="assistant_default_button">Вибрати помічника</string>
-    <string name="calls_permission">Дзвінки та контакти</string>
-    <string name="calls_permission_on">Дозволено: «подзвони мамі», «напиши Олегу…»</string>
+    <string name="calls_permission">Дзвінки, SMS і контакти</string>
+    <string name="calls_permission_on">Дозволено: «подзвони мамі», «подзвони в телеграмі Сашку», «напиши Олегу…»</string>
     <string name="calls_permission_off">Не дозволено: Софія не зможе дзвонити контактам</string>
-    <string name="calls_permission_button">Дозволити дзвінки й контакти</string>
+    <string name="calls_permission_button">Дозволити дзвінки, SMS і контакти</string>
     <string name="wake_tip">Щоб кликати Софію без кнопки, увімкни слово «Софіє» або «Соню».</string>
     <string name="wake_tip_on">Увімкнути</string>
     <string name="widget_desc">Кнопка на головному екрані: одразу поговорити з Софією</string>

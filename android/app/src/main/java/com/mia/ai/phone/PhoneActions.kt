@@ -65,8 +65,9 @@ class PhoneActions(private val context: Context) {
                     else "Home screen is shown.")
                 TOOL_GO_BACK -> global(AccessibilityService.GLOBAL_ACTION_BACK, "Went back.")
                 TOOL_RECENTS -> global(AccessibilityService.GLOBAL_ACTION_RECENTS, "Recent apps are shown; the user can swipe an app away to close it.")
-                TOOL_CALL -> comms.call(args["contact"].orEmpty()).also { if (it.startsWith("Calling")) markLaunched() }
-                TOOL_SMS -> comms.sms(args["contact"].orEmpty(), args["text"].orEmpty()) { launch(it) }
+                TOOL_CALL -> comms.call(args["contact"].orEmpty(), args["app"], args["video"].toBool())
+                    .also { if (it.startsWith("Calling")) markLaunched() }
+                TOOL_SMS -> comms.message(args["contact"].orEmpty(), args["text"].orEmpty(), args["app"])
                 TOOL_ALARM -> launch(alarmIntent(num(args["hour"]), num(args["minute"]) ?: 0, args["label"]),
                     "Alarm set for ${num(args["hour"])}:${(num(args["minute"]) ?: 0).toString().padStart(2, '0')}.")
                 TOOL_TIMER -> launch(timerIntent(num(args["seconds"]), args["label"]),
@@ -95,7 +96,9 @@ class PhoneActions(private val context: Context) {
         return launch(launch, "Opened ${match.label}.")
     }
 
-    private val comms by lazy { PhoneComms(context) }
+    private val comms by lazy { PhoneComms(context) { intent, ok -> launch(intent, ok) } }
+
+    private fun String?.toBool() = this?.trim()?.lowercase() in setOf("true", "yes", "1", "так")
 
     private fun num(v: String?): Int? = v?.trim()?.toDoubleOrNull()?.toInt()
 
@@ -163,7 +166,7 @@ class PhoneActions(private val context: Context) {
         const val TOOL_CLOSE_APP = "close_app"
         const val TOOL_RECENTS = "show_recent_apps"
         const val TOOL_CALL = "call_contact"
-        const val TOOL_SMS = "write_sms"
+        const val TOOL_SMS = "send_message"
         const val TOOL_ALARM = "set_alarm"
         const val TOOL_TIMER = "set_timer"
         const val TOOL_SEARCH = "web_search"
@@ -187,7 +190,8 @@ class PhoneActions(private val context: Context) {
         }
 
         private val NAME = ToolParam("name", "string", "App name")
-        private val CONTACT = ToolParam("contact", "string", "Contact name as the user said it (e.g. \"мама\", \"Олег\") or a phone number")
+        private val CONTACT = ToolParam("contact", "string", "Contact name as the user said it (e.g. \"мама\", \"Олег\", \"Сашко\"), without the app name, or a phone number")
+        private val APP = ToolParam("app", "string", "Where: \"phone\" (normal call / SMS, default), \"telegram\", \"viber\" or \"whatsapp\"", required = false)
 
         /** Phone actions offered to the voice model (both Gemini Live and OpenAI Realtime), plus Sofia's skills. */
         val TOOLS: List<ToolSpec> get() = PHONE_TOOLS + com.mia.ai.skills.SofiaSkills.TOOLS + com.mia.ai.courier.CourierTools.TOOLS
@@ -199,8 +203,10 @@ class PhoneActions(private val context: Context) {
             ToolSpec(TOOL_GO_HOME, "Go to the phone's home screen."),
             ToolSpec(TOOL_GO_BACK, "Press the phone's Back button."),
             ToolSpec(TOOL_RECENTS, "Show the recent apps screen."),
-            ToolSpec(TOOL_CALL, "Make a phone call to a contact from the user's address book (or a number). Only when the user clearly asks to call someone; if several contacts match, ask which one.", listOf(CONTACT)),
-            ToolSpec(TOOL_SMS, "Prepare an SMS to a contact: opens the messages app with the text filled in, the user taps Send.", listOf(CONTACT, ToolParam("text", "string", "Message text"))),
+            ToolSpec(TOOL_CALL, "Call a contact from the user's address book (or a number): a normal phone call, or a call in Telegram / Viber / WhatsApp when the user names the app (\"подзвони в телеграмі Сашку\" → contact \"Сашку\", app \"telegram\"). Only when the user clearly asks to call someone; if several contacts match, ask which one.",
+                listOf(CONTACT, APP, ToolParam("video", "boolean", "true for a video call (only in a messenger)", required = false))),
+            ToolSpec(TOOL_SMS, "Send a message to a contact: an SMS, or a message in Telegram / Viber / WhatsApp when the user names the app (\"напиши Сашку в телеграм, що я їду\"). It is SENT right away, so ALWAYS first say who gets it and the exact text, and call this only after the user clearly confirms (\"так\", \"відправ\").",
+                listOf(CONTACT, ToolParam("text", "string", "Message text, exactly as confirmed"), APP)),
             ToolSpec(TOOL_ALARM, "Set an alarm in the clock app.", listOf(
                 ToolParam("hour", "integer", "Hour 0-23"), ToolParam("minute", "integer", "Minute 0-59", required = false),
                 ToolParam("label", "string", "Optional label", required = false))),

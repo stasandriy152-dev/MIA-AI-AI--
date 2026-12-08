@@ -14,6 +14,8 @@
     <!-- Voice actions, each asked at runtime only when the user turns them on in settings. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
+    <!-- "Напиши Сашку, що я їду": sent only after the user confirms the text out loud. -->
+    <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- Wake word: asks once (when the user turns it on) to keep listening while the battery saver is on. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
@@ -40,6 +42,13 @@
         <intent>
             <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
         </intent>
+        <!-- Calls and messages in messengers by voice ("подзвони в телеграмі Сашку"). -->
+        <package android:name="org.telegram.messenger" />
+        <package android:name="org.telegram.messenger.web" />
+        <package android:name="org.telegram.plus" />
+        <package android:name="com.viber.voip" />
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
     </queries>
 
     <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
@@ -56,6 +65,13 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Mia"
         tools:targetApi="35">
+
+        <activity
+            android:name=".phone.PermissionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <activity
             android:name=".MainActivity"
