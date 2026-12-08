@@ -70,11 +70,14 @@ object CourierControl {
             "chat", "message", "send message", "chat with customer", "написать", "сообщение", "написать клиенту",
         )),
         ONLINE("online", "вийти на лінію", listOf(
-            "вийти на лінію", "на лінію", "почати зміну", "почати", "почати роботу", "розпочати",
-            "go online", "online", "start shift", "start working", "start",
-            "выйти на линию", "на линию", "начать смену", "начать работу",
+            "вийти онлайн", "вийти в онлайн", "перейти в онлайн", "онлайн",
+            "вийти на лінію", "на лінію", "почати зміну", "почати", "почати роботу", "розпочати", "почати сесію",
+            "go online", "online", "start shift", "start working", "start", "start session",
+            "выйти онлайн", "выйти в онлайн", "выйти на линию", "на линию", "начать смену", "начать работу", "начать сессию",
         )),
         OFFLINE("offline", "вийти з лінії", listOf(
+            "вийти з сесії", "завершити сесію", "вийти офлайн", "перейти в офлайн", "закінчити сесію",
+            "end session", "go offline", "log off", "выйти из сессии", "завершить сессию", "выйти офлайн",
             "вийти з лінії", "завершити зміну", "закінчити зміну", "закінчити роботу", "офлайн",
             "go offline", "offline", "end shift", "stop working", "stop",
             "уйти с линии", "закончить смену", "завершить смену",
@@ -236,6 +239,8 @@ object CourierControl {
         return best
     }
 
+    private fun isButton(it: Item) = it.clickable || it.slider || clickableParent(it.node) != null
+
     private fun clickableParent(n: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         var p: AccessibilityNodeInfo? = n
         var hops = 0
@@ -334,11 +339,44 @@ object CourierControl {
                 "say \"Соню, запам'ятай кнопку ${action.uk}\" and then tap it once."
         val swipe = learned(c, screen.pkg, action)?.swipe == true
         val offer = lastOffer
+        val before = screen.items.map { spot(it) }.toSet()
         val ok = press(s, item, swipe)
         Log.i(TAG, "$action in ${screen.pkg}: «${item.text}» ok=$ok")
         if (!ok) return "Tried to press «${item.text}» in $app but the phone refused. Ask the user to press it."
         if (action == Action.ACCEPT && offer != null && offer.pkg == screen.pkg) countAccepted(c, offer)
-        return "Pressed «${item.text.ifBlank { action.uk }}» in $app."
+        val pressed = "Pressed «${item.text.ifBlank { action.uk }}» in $app"
+        // Bolt asks again: "Вийти онлайн" → "Підтвердити", "Вийти з сесії" → "OK". The user already said what they
+        // want, so the confirmation that pops up right after is pressed too.
+        if (action !in NO_CONFIRM) confirmAfter(s, action, before)?.let { return "$pressed and confirmed «$it»." }
+        return "$pressed."
+    }
+
+    // Not after accepting: the next screen's "Підтвердити" belongs to the next step (pickup), not to the offer.
+    private val NO_CONFIRM = setOf(Action.ACCEPT, Action.NAVIGATE, Action.CHAT, Action.CONFIRM)
+    private val CONFIRM_EXTRA = listOf("ок", "ok", "так", "yes", "вийти", "выйти", "завершити", "завершить", "підтвердити вихід")
+
+    /** Where an item is: its words and place, so a button that appears in a new dialog differs from one behind it. */
+    private fun spot(it: Item) = "${key(it.text)}@${it.bounds.flattenToString()}"
+
+    /**
+     * Waits up to 3 s for a confirmation that appeared after a press (a dialog or a new screen with "Підтвердити",
+     * "OK", or the same action's words in a new place) and presses it. Returns its words, or null if none came.
+     */
+    private suspend fun confirmAfter(s: AccessibilityService, action: Action, before: Set<String>): String? {
+        val generic = Action.CONFIRM.words + CONFIRM_EXTRA
+        repeat(10) {
+            delay(300)
+            val sc = readWindow(s, courierOnly = true) ?: return@repeat
+            // A new button that is exactly "OK" / "Підтвердити" / "Так", or carries this action's words again.
+            val btn = sc.items.filter { spot(it) !in before && it.text.length <= 40 && isButton(it) }
+                .map { it to maxOf(if (labelScore(it.text, generic) == 100) 100 else 0, labelScore(it.text, action.words)) }
+                .filter { it.second >= 70 }.maxByOrNull { it.second }?.first
+                ?: return@repeat
+            val ok = press(s, btn, swipe = false)
+            Log.i(TAG, "confirm $action: «${btn.text}» ok=$ok")
+            return if (ok) btn.text else null
+        }
+        return null
     }
 
     /** Presses any button on the current screen by its words (any app). */

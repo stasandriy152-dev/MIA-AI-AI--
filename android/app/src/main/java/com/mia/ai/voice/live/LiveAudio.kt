@@ -41,6 +41,8 @@ class LiveAudio(
 
     /** Loudness 0..1 of the microphone (for the voice wave). */
     @Volatile var micLevel = 0f
+    /** The microphone stopped delivering (taken by another app, or the recorder died): the call starts a new one. */
+    @Volatile var micDead = false
         private set
 
     // Loudness per 20 ms of written audio, keyed by the frame position where it ends.
@@ -152,9 +154,19 @@ class LiveAudio(
 
     private fun micLoop(rec: AudioRecord) {
         val chunk = ByteArray(micRate / 25 * 2) // 40 ms
+        var errors = 0
         while (running) {
             val n = rec.read(chunk, 0, chunk.size)
-            if (n <= 0) { if (n < 0) Log.w(TAG, "mic read error $n"); continue }
+            if (n <= 0) {
+                if (n < 0) {
+                    Log.w(TAG, "mic read error $n")
+                    // a dead recorder returns errors at once, forever: give up after a few and let the call renew it
+                    if (++errors >= 10 || n == AudioRecord.ERROR_DEAD_OBJECT) { micDead = true; return }
+                    runCatching { Thread.sleep(20) }
+                }
+                continue
+            }
+            errors = 0
             val data = chunk.copyOf(n)
             if (!micEnabled) { micLevel = 0f; continue }
             micLevel = level(data)
