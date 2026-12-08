@@ -68,4 +68,13 @@ class CourierTest {
         assertEquals(100, score("Зателефонувати", CourierControl.Action.CALL))
         assertEquals(CourierControl.key("Прийняти 0:15"), CourierControl.key("Прийняти 0:09"))
     }
+
+    @Test fun boltShiftButtons() {
+        assertEquals(100, score("Вийти онлайн", CourierControl.Action.ONLINE))
+        assertEquals(100, score("Вийти з сесії", CourierControl.Action.OFFLINE))
+        assertEquals(100, score("Підтвердити", CourierControl.Action.CONFIRM))
+        assertEquals(100, score("OK", CourierControl.Action.CONFIRM))
+        assertEquals(0, score("Вийти з сесії", CourierControl.Action.ONLINE))
+        assertEquals(0, score("Вийти онлайн", CourierControl.Action.OFFLINE))
+    }
 }
