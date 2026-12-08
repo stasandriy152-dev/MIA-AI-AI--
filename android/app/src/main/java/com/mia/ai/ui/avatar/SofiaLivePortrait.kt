@@ -215,7 +215,8 @@ class LivePortrait private constructor(
         canvas.rotate(f.swayDeg, pivotX, pivotY)
         canvas.drawBitmap(base, 0f, 0f, paint)
         // Every expression fades in and out (two neighbouring levels cross-fade), so nothing jumps.
-        val mouthV = (f.mouth * 1.15f * mouth.size).coerceIn(0f, mouth.size.toFloat())
+        // Talking mostly uses the small and middle openings; the widest ("А") only on the loudest syllables.
+        val mouthV = (Math.pow(f.mouth.coerceIn(0f, 1f).toDouble(), 1.4).toFloat() * mouth.size).coerceIn(0f, mouth.size.toFloat())
         val speak = (mouthV).coerceAtMost(1f)
         val surpriseA = if (surprise.isEmpty()) 0f else f.surprise.coerceIn(0f, 1f) * (1f - speak)
         if (surpriseA < 1f) blend(canvas, smile, f.smile * smile.size, alpha * (1f - surpriseA) * (1f - speak))

@@ -93,6 +93,8 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
     private var sofiaLineId = -1L
     private var nextLineId = 1L
     private var awaitingReply = false
+    /** Tools being run right now (the server waits for their results, so silence is fine then). */
+    private val toolsRunning = java.util.concurrent.atomic.AtomicInteger(0)
     @Volatile private var dropReply = false
     private var sessionReadyAt = 0L
     private var lastUserTextAt = 0L
@@ -370,8 +372,25 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
     }
 
     private suspend fun eventLoop(): Outcome {
+        var lastServerAt = SystemClock.elapsedRealtime()
         while (true) {
-            when (val e = events.receive()) {
+            val e = events.receive()
+            val now = SystemClock.elapsedRealtime()
+            if (e != Ticker) lastServerAt = now
+            // Watchdogs: a call that silently stopped working used to sit there "thinking" for good, holding the
+            // microphone (so «Соню» couldn't be heard either). Reconnect instead (the conversation is resumed).
+            if (e == Ticker) {
+                if (awaitingReply && toolsRunning.get() == 0 && now - lastServerAt > STALL_MS) {
+                    Log.w(TAG, "no answer for ${STALL_MS / 1000} s: reconnecting")
+                    finishTurn(interrupted = true)
+                    return Failure(LiveError(LiveErrorKind.NETWORK, "stalled"))
+                }
+                if (audio?.micDead == true) {
+                    Log.w(TAG, "microphone lost: reconnecting with a fresh one")
+                    return Failure(LiveError(LiveErrorKind.NETWORK, "mic lost"))
+                }
+            }
+            when (e) {
                 Ticker -> refreshStatus()
                 AudioSeen -> if (!dropReply) startReply()
                 is CloseInfo -> {
@@ -430,7 +449,9 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
                 val p = protocol
                 val ws = socket
                 Log.i(TAG, "tool call ${e.name}")
+                toolsRunning.incrementAndGet()
                 scope.launch {
+                  try {
                     val before = SystemClock.elapsedRealtime()
                     var result = when {
                         e.name == com.mia.ai.skills.SofiaSkills.TOOL_CAMERA -> cameraTool(e.args)
@@ -475,6 +496,10 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
                     }
                     if (p != null && ws != null && ws == socket) p.toolResult(e.id, e.name, result).forEach { ws.send(it) }
                     if (handOff) endAfterSpeech()
+                  } finally {
+                    toolsRunning.decrementAndGet()
+                    lastActivityAt = SystemClock.elapsedRealtime()
+                  }
                 }
             }
             is LiveEvent.Error -> {
@@ -643,6 +668,8 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
         private const val MAX_RECONNECTS = 3
         private const val CONNECT_TIMEOUT_MS = 15_000L
         private const val AUTO_END_IDLE_MS = 40_000L
+        /** Waiting for her answer this long with nothing at all from the server = the session hangs. */
+        private const val STALL_MS = 20_000L
         /** Less than ~0.4 s of recorded speech isn't worth sending: greet instead. */
         private const val MIN_PRE_ROLL_BYTES = 16_000 * 2 * 4 / 10
         /** Tools that don't put another app in front of the user, so the conversation goes on. */
