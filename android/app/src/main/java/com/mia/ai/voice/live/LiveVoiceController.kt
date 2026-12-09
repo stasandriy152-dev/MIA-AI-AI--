@@ -142,14 +142,26 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
      */
     @Volatile private var preRoll: (() -> ByteArray?)? = null
 
-    fun start(autoEnd: Boolean = false, preRoll: (() -> ByteArray?)? = null) {
+    /** The call was started by the wake word (not a tap): Sofia never speaks first, she only answers. */
+    @Volatile private var byWakeWord = false
+    /** Last time the user really said something (a transcript with letters). Calls without it end by themselves. */
+    @Volatile private var lastUserWordsAt = 0L
+    private var heardWords = false
+    private var callStartedAt = 0L
+
+    fun start(autoEnd: Boolean = false, preRoll: (() -> ByteArray?)? = null, byWakeWord: Boolean = false) {
         if (job?.isActive == true) { preRoll?.invoke(); return }
         this.preRoll = preRoll
         this.autoEnd = autoEnd
+        this.byWakeWord = byWakeWord
         handingOff = false
-        // Calling Sofia with the button wakes her from sleep mode.
-        if (!autoEnd && com.mia.ai.assistant.WakeWordService.isAsleep(c.appContext)) com.mia.ai.assistant.WakeWordService.setAsleep(c.appContext, false)
+        // Calling Sofia by a tap (button, bubble, widget) wakes her from sleep mode. The wake word listener never
+        // starts a call while she sleeps.
+        if (com.mia.ai.assistant.WakeWordService.isAsleep(c.appContext)) com.mia.ai.assistant.WakeWordService.setAsleep(c.appContext, false)
         lastActivityAt = SystemClock.elapsedRealtime()
+        callStartedAt = lastActivityAt
+        lastUserWordsAt = lastActivityAt
+        heardWords = false
         resumeHandle = null
         greeted = false
         _state.update { LiveState(status = LiveStatus.CONNECTING, lines = it.lines.takeLast(MAX_LINES)) }
@@ -267,6 +279,14 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
                     _state.update { it.copy(status = LiveStatus.FAILED, error = error ?: LiveError(LiveErrorKind.NETWORK)) }
                     return
                 }
+                // Reconnect only a conversation that is really going on. A call nobody talks to (or that is
+                // ending, or Sofia was put to sleep) just ends: a reconnect must never wake her up by itself.
+                val quietFor = SystemClock.elapsedRealtime() - lastUserWordsAt
+                if (handingOff || com.mia.ai.assistant.WakeWordService.isAsleep(c.appContext) || quietFor > idleLimitMs()) {
+                    Log.i(TAG, "not reconnecting: call is idle or ending")
+                    finishTurn(interrupted = true)
+                    return
+                }
                 attempts++
                 _state.update { it.copy(status = LiveStatus.RECONNECTING) }
                 delay(if (result is GoingAway) 0L else 800L * attempts)
@@ -331,6 +351,14 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
             ready = true
             sessionReadyAt = SystemClock.elapsedRealtime()
             _state.update { it.copy(status = LiveStatus.LISTENING, error = null) }
+            val reconnected = greeted
+            if (reconnected) {
+                // A reconnect (silent stall, lost microphone, server hand-over): the resumed session must not
+                // start talking on its own. Anything it says is dropped until the user speaks again.
+                finishTurn(interrupted = true)
+                dropReply = true
+                awaitingReply = false
+            }
             if (pre != null && pre.size >= MIN_PRE_ROLL_BYTES) {
                 // The user's own words come first: the model hears «Соню, …» and answers or acts on it.
                 greeted = true
@@ -343,10 +371,15 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
                     i = end
                 }
                 lastUserTextAt = SystemClock.elapsedRealtime()
+                dropReply = false
             } else if (!greeted && resumeHandle == null) {
                 greeted = true
-                p.greeting(if (autoEnd) WAKE_GREETING else GREETING).forEach { socket?.send(it) }
-                awaitingReply = true
+                // Called by her name: the beep already said "I hear you". She stays quiet and waits for the
+                // user's words, so a false wake-up (noise taken for «Соню») never makes her talk.
+                if (!byWakeWord) {
+                    p.greeting(if (autoEnd) WAKE_GREETING else GREETING).forEach { socket?.send(it) }
+                    awaitingReply = true
+                }
             }
             val ticker = scope.launch { while (isActive) { delay(100); events.trySend(Ticker) } }
             try {
@@ -412,6 +445,7 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
                 // Transcripts can arrive a little after Sofia started answering, so the user's words are
                 // stored together with her reply at the end of the turn (barge-in comes as Interrupted).
                 lastUserTextAt = SystemClock.elapsedRealtime()
+                if (e.text.any { it.isLetter() }) { lastUserWordsAt = lastUserTextAt; heardWords = true }
                 if (e.full) { userBuf.setLength(0); userBuf.append(e.text) } else userBuf.append(e.text)
                 if (!replyStarted) { awaitingReply = true; dropReply = false }
                 userLineId = upsertLine(userLineId, fromUser = true, text = userBuf.toString().trim(), done = e.full || replyStarted)
@@ -537,6 +571,16 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
         val st = _state.value
         if (playing || awaitingReply || now - lastUserTextAt < 1000) lastActivityAt = now
         if (autoEnd && ready && now - lastActivityAt > AUTO_END_IDLE_MS) { stop(); return }
+        if (ready && !handingOff) {
+            // Put to sleep (by «Соню, спи» or from the notification) while a call runs: hang up right away.
+            if (com.mia.ai.assistant.WakeWordService.isAsleep(c.appContext)) { Log.i(TAG, "asleep: ending the call"); stop(); return }
+            val busy = playing || toolsRunning.get() > 0 || _camera.value != null
+            // Woken by her name but nobody says anything: it was noise, hang up quietly.
+            if (byWakeWord && !heardWords && !busy && now - callStartedAt > WAKE_NO_WORDS_MS) { Log.i(TAG, "no words after the wake word: ending"); stop(); return }
+            // Nobody has talked to her for a long time (also calls started with the button): hang up, so she
+            // doesn't sit listening in the background and answer noise or other people.
+            if (!busy && !awaitingReply && now - lastUserWordsAt > idleLimitMs()) { Log.i(TAG, "user silent: ending the call"); stop(); return }
+        }
         if (!ready || st.status == LiveStatus.RECONNECTING) return
         val status = when {
             playing -> LiveStatus.SPEAKING
@@ -547,6 +591,8 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
         }
         if (status != st.status) _state.update { it.copy(status = status) }
     }
+
+    private fun idleLimitMs() = if (autoEnd) USER_SILENT_AUTO_MS else USER_SILENT_MS
 
     // ------------------------------------------------------------------ transcripts → Room
 
@@ -668,6 +714,12 @@ class LiveVoiceController(private val c: AppContainer, private val scope: Corout
         private const val MAX_RECONNECTS = 3
         private const val CONNECT_TIMEOUT_MS = 15_000L
         private const val AUTO_END_IDLE_MS = 40_000L
+        /** Hands-free calls end after this long without a word from the user (her own talking doesn't count). */
+        private const val USER_SILENT_AUTO_MS = 60_000L
+        /** Calls started with the button end after this long without a word from the user. */
+        private const val USER_SILENT_MS = 3 * 60_000L
+        /** A wake-word call with no words at all from the user ends after this (it was noise). */
+        private const val WAKE_NO_WORDS_MS = 12_000L
         /** Waiting for her answer this long with nothing at all from the server = the session hangs. */
         private const val STALL_MS = 20_000L
         /** Less than ~0.4 s of recorded speech isn't worth sending: greet instead. */

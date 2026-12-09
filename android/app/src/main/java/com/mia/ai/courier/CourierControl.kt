@@ -689,6 +689,8 @@ object CourierControl {
     // ------------------------------------------------------------------ helpers
 
     private fun say(c: Context, text: String) {
+        // Sleep mode = total silence: no order announcements either (the offer stays on the screen).
+        if (com.mia.ai.assistant.WakeWordService.isAsleep(c)) return
         runCatching { (c.applicationContext as com.mia.ai.MiaApp).container.tts.speak(text) }
     }
 

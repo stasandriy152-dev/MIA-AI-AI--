@@ -409,7 +409,7 @@ class WakeWordService : Service() {
         // A short tone right away, so the user knows she heard even if connecting takes a few seconds.
         beep(android.media.ToneGenerator.TONE_PROP_BEEP)
         wakeCall = true
-        (application as MiaApp).container.live.start(autoEnd = true, preRoll = if (mic != null) ({ takeCallAudio() }) else null)
+        (application as MiaApp).container.live.start(autoEnd = true, preRoll = if (mic != null) ({ takeCallAudio() }) else null, byWakeWord = true)
     }
 
     /**

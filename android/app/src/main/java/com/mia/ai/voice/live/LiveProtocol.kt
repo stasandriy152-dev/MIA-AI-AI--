@@ -114,6 +114,9 @@ class GeminiLiveProtocol(
                 }
                 putJsonObject("realtimeInputConfig") {
                     putJsonObject("automaticActivityDetection") {
+                        // Low start sensitivity: traffic, a radio or people nearby don't count as the user talking
+                        // (Sofia used to "answer" background noise while he was silent).
+                        put("startOfSpeechSensitivity", "START_SENSITIVITY_LOW")
                         put("prefixPaddingMs", 200)
                         put("silenceDurationMs", 700)
                     }
