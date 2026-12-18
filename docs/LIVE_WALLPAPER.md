@@ -61,3 +61,16 @@ paste the lower face, landmark-morph the in-between openings (no double lips). p
 during a call the director switches to such a pose first (if it is switched on), otherwise any pose that can talk.
 The collage frames are small (~340 px wide), so this pose is a face close-up. A full set of frames (see the list
 given to Стас: idle, blink, wink, 4 mouth shapes, listening, thinking, 2 smiles, surprise) would replace it.
+Стас didn't like it ("just a mouth stuck on the photo"), so it is no longer `real_mouth` (still a talking pose).
+
+### Whole-face frame sets (`tee_1`, `tee_2`)
+
+`tools/wallpaper/make_frame_set.py` builds a pose from a grid collage of one pose in several states (Стас's
+3x4 sets in the black T-shirt: idle, eyes closed, wink, mouth open). Every state is the real photo of that state,
+not a pasted mouth: blink/wink = the upper face (eyes, brows, forehead) of the real closed-eye / wink photo, smile =
+the lower face of the wink photo, talking = the whole face of the open-mouth photo (eyes and brows lift too), each
+with landmark-morphed in-betweens. The face outline and nose stay where the base photo has them (only the
+expression comes from the other photo), so the glasses and the patch edges don't double; the sides of the face are
+left out of the patch because the hair falls differently on every photo. Tiles used: set A = upload 1000028484
+(tiles 0,1,2,3), set B = upload 1000028482 (tiles 0,1,2,3). Both are `real_mouth`, so a call goes to one of them.
+Content rule as before: only the clothed T-shirt tiles; lingerie tiles and suggestive faces were not used.

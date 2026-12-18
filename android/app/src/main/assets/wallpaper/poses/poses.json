@@ -69,7 +69,7 @@
    "blink": false,
    "smile": true,
    "talk": true,
-   "real_mouth": true
+   "real_mouth": false
   },
   {
    "id": "shy",
@@ -119,6 +119,22 @@
    "blink": true,
    "smile": true,
    "talk": true
+  },
+  {
+   "id": "tee_1",
+   "group": "tee",
+   "blink": true,
+   "smile": true,
+   "talk": true,
+   "real_mouth": true
+  },
+  {
+   "id": "tee_2",
+   "group": "tee",
+   "blink": true,
+   "smile": true,
+   "talk": true,
+   "real_mouth": true
   }
  ]
 }
